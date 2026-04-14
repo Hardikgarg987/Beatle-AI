@@ -1,0 +1,120 @@
+"""
+Orchestrator — Main pipeline loop controller.
+Runs up to MAX_ROUNDS of critique-revision, stopping early on pass or diminishing returns.
+"""
+
+import json
+from pipeline.models import PipelineState, RoundRecord
+from pipeline.agents import intent_extractor, proposer, critic, refiner, judge
+from config import MAX_ROUNDS, MIN_SCORE_DELTA
+from db.supabase_client import supabase
+
+
+async def run_pipeline(user_prompt: str, stream_callback) -> PipelineState:
+    """
+    Execute the full debate pipeline.
+
+    Args:
+        user_prompt: The raw user prompt.
+        stream_callback: async callable(event_type, data) for SSE updates.
+
+    Returns:
+        Final PipelineState with the refined answer.
+    """
+
+    # ── Stage 1: Extract intent ──────────────────────────────────────
+    await stream_callback("stage", "Extracting intent...")
+    intent = await intent_extractor.run(user_prompt)
+
+    state = PipelineState(
+        user_prompt=user_prompt,
+        task_type=intent.task_type,
+        rubric_criteria=intent.rubric_criteria,
+        locked_constraints=intent.locked_constraints,
+        difficulty=intent.difficulty,
+        current_answer="",
+        issues=[],
+        round=0,
+        score=0.0,
+        previous_score=0.0,
+        passed=False,
+    )
+
+    # ── Debate loop (max MAX_ROUNDS rounds) ──────────────────────────
+    for round_num in range(1, MAX_ROUNDS + 1):
+        state.round = round_num
+
+        # Stage 2: Propose (round 1) or Refine (rounds 2+)
+        if round_num == 1:
+            await stream_callback("stage", f"Round {round_num}: Drafting...")
+            state.current_answer = await proposer.run(state)
+        else:
+            await stream_callback("stage", f"Round {round_num}: Refining...")
+            state.current_answer = await refiner.run(state)
+
+        # Stage 3: Critique
+        await stream_callback("stage", f"Round {round_num}: Critiquing...")
+        critique_result = await critic.run(state)
+        state.issues = critique_result.issues
+
+        # Stage 4: Judge
+        await stream_callback("stage", f"Round {round_num}: Judging...")
+        verdict = await judge.run(state)
+        state.previous_score = state.score
+        state.score = verdict.score
+        state.passed = verdict.passed
+
+        # Record this round for audit trail
+        state.rounds_history.append(
+            RoundRecord(
+                round_num=round_num,
+                draft=state.current_answer,
+                critique=critique_result,
+                score=verdict.score,
+            )
+        )
+
+        # Save round to Supabase
+        await _save_round(state, round_num, critique_result)
+
+        # Send round summary via SSE
+        await stream_callback("round", {
+            "round": round_num,
+            "score": verdict.score,
+            "passed": verdict.passed,
+            "issues": critique_result.issues,
+            "severity": critique_result.severity,
+            "improvement": verdict.round_improvement,
+        })
+
+        # ── Stop conditions ──────────────────────────────────────────
+        if state.passed:
+            await stream_callback("stage", f"Round {round_num}: Passed ✓")
+            break
+
+        delta = state.score - state.previous_score
+        if delta < MIN_SCORE_DELTA and round_num > 1:
+            await stream_callback("stage", f"Round {round_num}: Diminishing returns, stopping.")
+            break
+
+    # ── Done ─────────────────────────────────────────────────────────
+    await stream_callback("done", state.model_dump())
+    return state
+
+
+async def _save_round(state: PipelineState, round_num: int, critique_result):
+    """Persist round data to Supabase (best-effort)."""
+    try:
+        supabase.table("rounds").insert({
+            "session_id": None,  # Will be linked by the caller in main.py
+            "round_num": round_num,
+            "draft": state.current_answer,
+            "critique": json.dumps({
+                "issues": critique_result.issues,
+                "severity": critique_result.severity,
+                "suggested_focus": critique_result.suggested_focus,
+            }),
+            "score": state.score,
+        }).execute()
+    except Exception:
+        pass  # DB is optional for local dev

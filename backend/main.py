@@ -1,0 +1,206 @@
+"""
+LLM Debate Engine — FastAPI Application
+"""
+
+import os
+import uuid
+import json
+import asyncio
+from typing import Optional
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from dotenv import load_dotenv
+from sse_starlette.sse import EventSourceResponse
+
+from config import CORS_ORIGINS, SERVER_HOST, SERVER_PORT
+from pipeline.orchestrator import run_pipeline
+from pipeline.models import PipelineState
+from db.supabase_client import supabase
+
+load_dotenv()
+
+# ── FastAPI App ──────────────────────────────────────────────────────
+app = FastAPI(
+    title="LLM Debate Engine",
+    description="Multi-agent AI system that improves answer quality via structured critique-revision loops.",
+    version="1.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ── In-memory session store for SSE streaming ────────────────────────
+# Maps session_id → asyncio.Queue of SSE events
+active_streams: dict[str, asyncio.Queue] = {}
+
+
+# ── Request / Response Models ────────────────────────────────────────
+class RunRequest(BaseModel):
+    prompt: str
+
+
+class RunResponse(BaseModel):
+    session_id: str
+    direct_answer: str
+
+
+class FeedbackRequest(BaseModel):
+    session_id: str
+    panel: str       # "direct" or "refined"
+    rating: str      # "up" or "down"
+
+
+# ── Routes ───────────────────────────────────────────────────────────
+
+@app.post("/api/run", response_model=RunResponse)
+async def api_run(req: RunRequest):
+    """
+    Start the debate pipeline.
+    Returns session_id + direct (single-model) answer immediately.
+    The refined answer streams via /api/stream/{session_id}.
+    """
+    session_id = str(uuid.uuid4())
+    queue: asyncio.Queue = asyncio.Queue()
+    active_streams[session_id] = queue
+
+    # Generate direct answer (single-model, no loop) ─────────────────
+    from pipeline.utils.api_clients import get_proposer_client
+
+    try:
+        client, model = get_proposer_client()
+        direct_response = await client.aio.models.generate_content(
+            model=model,
+            contents=req.prompt,
+        )
+        direct_answer = direct_response.text
+    except Exception as e:
+        # Clean up the queue since we failed before starting the pipeline
+        active_streams.pop(session_id, None)
+        error_msg = str(e)
+        if "quota" in error_msg.lower() or "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
+            raise HTTPException(
+                status_code=503,
+                detail="API quota exhausted. Please check your API key billing/plan or wait and retry."
+            )
+        raise HTTPException(status_code=503, detail=f"LLM API error: {error_msg}")
+
+    # Save session to Supabase ────────────────────────────────────────
+    try:
+        supabase.table("sessions").insert({
+            "id": session_id,
+            "user_prompt": req.prompt,
+            "direct_answer": direct_answer,
+        }).execute()
+    except Exception:
+        pass  # DB optional for local dev
+
+    # Kick off the pipeline in the background ─────────────────────────
+    async def stream_callback(event_type: str, data):
+        """Push events into the SSE queue."""
+        if isinstance(data, PipelineState):
+            payload = data.model_dump_json()
+        elif isinstance(data, dict):
+            payload = json.dumps(data)
+        else:
+            payload = str(data)
+        await queue.put({"event": event_type, "data": payload})
+
+    asyncio.create_task(_run_pipeline_task(session_id, req.prompt, stream_callback))
+
+    return RunResponse(session_id=session_id, direct_answer=direct_answer)
+
+
+async def _run_pipeline_task(session_id: str, prompt: str, stream_callback):
+    """Background task: runs the full debate pipeline and streams events."""
+    try:
+        final_state = await run_pipeline(prompt, stream_callback)
+
+        # Persist final results to Supabase
+        try:
+            supabase.table("sessions").update({
+                "final_answer": final_state.current_answer,
+                "task_type": final_state.task_type,
+                "difficulty": final_state.difficulty,
+                "rounds_used": final_state.round,
+                "final_score": final_state.score,
+                "passed": final_state.passed,
+            }).eq("id", session_id).execute()
+        except Exception:
+            pass
+
+    except Exception as e:
+        await stream_callback("error", {"message": str(e)})
+    finally:
+        # Signal stream end
+        queue = active_streams.get(session_id)
+        if queue:
+            await queue.put(None)
+
+
+@app.get("/api/stream/{session_id}")
+async def api_stream(session_id: str):
+    """
+    SSE stream of live stage updates for the refined panel.
+    """
+    queue = active_streams.get(session_id)
+    if not queue:
+        raise HTTPException(status_code=404, detail="Session not found or stream expired")
+
+    async def event_generator():
+        while True:
+            event = await queue.get()
+            if event is None:
+                break
+            yield event
+        # Cleanup
+        active_streams.pop(session_id, None)
+
+    return EventSourceResponse(event_generator())
+
+
+@app.get("/api/history")
+async def api_history():
+    """
+    Fetch past prompt sessions.
+    """
+    try:
+        result = (
+            supabase.table("sessions")
+            .select("*")
+            .order("created_at", desc=True)
+            .limit(50)
+            .execute()
+        )
+        return result.data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/feedback")
+async def api_feedback(req: FeedbackRequest):
+    """
+    Submit thumbs up/down on left vs right panel.
+    """
+    try:
+        supabase.table("feedback").insert({
+            "session_id": req.session_id,
+            "panel": req.panel,
+            "rating": req.rating,
+        }).execute()
+    except Exception as e:
+        print(f"Failed to record feedback to db: {e}")
+        # We catch DB failures so the UI buttons still respond nicely in local dev
+    return {"status": "ok"}
+
+
+# ── Entry point ──────────────────────────────────────────────────────
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host=SERVER_HOST, port=SERVER_PORT, reload=True)
