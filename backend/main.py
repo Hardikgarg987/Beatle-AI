@@ -119,6 +119,8 @@ async def api_run(req: RunRequest):
 
 async def _run_pipeline_task(session_id: str, prompt: str, stream_callback):
     """Background task: runs the full debate pipeline and streams events."""
+    from pipeline.orchestrator import RateLimitError
+
     try:
         final_state = await run_pipeline(prompt, stream_callback)
 
@@ -135,8 +137,20 @@ async def _run_pipeline_task(session_id: str, prompt: str, stream_callback):
         except Exception:
             pass
 
+    except RateLimitError as e:
+        await stream_callback("rate_limit", {
+            "message": str(e),
+            "type": "rate_limit",
+        })
     except Exception as e:
-        await stream_callback("error", {"message": str(e)})
+        error_msg = str(e)
+        if any(kw in error_msg.lower() for kw in ["429", "quota", "resource_exhausted", "rate limit"]):
+            await stream_callback("rate_limit", {
+                "message": "API rate limit exceeded. Please wait a moment and try again.",
+                "type": "rate_limit",
+            })
+        else:
+            await stream_callback("error", {"message": error_msg})
     finally:
         # Signal stream end
         queue = active_streams.get(session_id)

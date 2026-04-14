@@ -16,6 +16,7 @@ export default function Home() {
   const [stages, setStages] = useState<StageInfo[]>([]);
   const [result, setResult] = useState<PipelineResult | null>(null);
   const [totalIssuesResolved, setTotalIssuesResolved] = useState(0);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const handleSubmit = useCallback(async (prompt: string) => {
     // Reset state
@@ -25,6 +26,7 @@ export default function Home() {
     setResult(null);
     setStages([]);
     setTotalIssuesResolved(0);
+    setErrorMessage("");
 
     try {
       // 1. Start pipeline via /api/run
@@ -34,7 +36,27 @@ export default function Home() {
         body: JSON.stringify({ prompt }),
       });
 
-      if (!runRes.ok) throw new Error("Failed to start pipeline");
+      if (!runRes.ok) {
+        const errData = await runRes.json().catch(() => ({}));
+        const detail = errData.detail || errData.error || "Failed to start pipeline";
+
+        // Check if this is a rate limit / quota error
+        if (
+          runRes.status === 503 ||
+          runRes.status === 429 ||
+          detail.toLowerCase().includes("quota") ||
+          detail.toLowerCase().includes("rate limit")
+        ) {
+          setErrorMessage(
+            "⚡ API rate limit exceeded. Your API quota has been exhausted. Please wait a few minutes and try again, or check your API key billing plan."
+          );
+        } else {
+          setErrorMessage(`❌ ${detail}`);
+        }
+        setIsLoading(false);
+        setIsProcessing(false);
+        return;
+      }
 
       const runData = await runRes.json();
       setSessionId(runData.session_id);
@@ -96,7 +118,27 @@ export default function Home() {
         evtSource.close();
       });
 
-      evtSource.addEventListener("error", () => {
+      // Handle rate_limit events from the SSE stream (mid-pipeline)
+      evtSource.addEventListener("rate_limit", (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          setErrorMessage(
+            `⚡ ${data.message || "API rate limit exceeded. Please wait a moment and try again."}`
+          );
+        } catch {
+          setErrorMessage("⚡ API rate limit exceeded. Please wait a moment and try again.");
+        }
+        setIsProcessing(false);
+        evtSource.close();
+      });
+
+      evtSource.addEventListener("error", (e) => {
+        try {
+          const data = JSON.parse((e as MessageEvent).data || "{}");
+          setErrorMessage(`❌ ${data.message || "An error occurred during the debate pipeline."}`);
+        } catch {
+          // SSE connection error (no data), just stop processing
+        }
         setIsProcessing(false);
         evtSource.close();
       });
@@ -107,6 +149,7 @@ export default function Home() {
       };
     } catch (err) {
       console.error("Pipeline error:", err);
+      setErrorMessage("❌ Could not connect to the server. Please make sure the backend is running.");
       setIsLoading(false);
       setIsProcessing(false);
     }
@@ -174,6 +217,35 @@ export default function Home() {
         </div>
         <PromptInput onSubmit={handleSubmit} isLoading={isLoading} />
       </section>
+
+      {/* Error banner */}
+      {errorMessage && (
+        <section className="px-6 max-w-4xl mx-auto w-full animate-fade-in-up">
+          <div
+            className="flex items-start gap-3 px-4 py-3 rounded-xl text-sm"
+            style={{
+              background: errorMessage.startsWith("⚡")
+                ? "rgba(251,191,36,0.1)"
+                : "rgba(239,68,68,0.1)",
+              border: `1px solid ${
+                errorMessage.startsWith("⚡")
+                  ? "rgba(251,191,36,0.3)"
+                  : "rgba(239,68,68,0.3)"
+              }`,
+              color: errorMessage.startsWith("⚡") ? "#fbbf24" : "#f87171",
+            }}
+          >
+            <span className="flex-1">{errorMessage}</span>
+            <button
+              onClick={() => setErrorMessage("")}
+              className="text-xs opacity-60 hover:opacity-100 transition-opacity cursor-pointer px-2 py-0.5 rounded"
+              style={{ background: "rgba(255,255,255,0.05)" }}
+            >
+              Dismiss
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Side-by-side panels */}
       {(directAnswer || isLoading || isProcessing) && (

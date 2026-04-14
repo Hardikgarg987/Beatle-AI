@@ -10,6 +10,17 @@ from config import MAX_ROUNDS, MIN_SCORE_DELTA
 from db.supabase_client import supabase
 
 
+class RateLimitError(Exception):
+    """Raised when an LLM API call fails due to rate limiting / quota exhaustion."""
+    pass
+
+
+def _is_rate_limit(exc: Exception) -> bool:
+    """Check if an exception is a rate-limit / quota error."""
+    msg = str(exc).lower()
+    return any(kw in msg for kw in ["429", "resource_exhausted", "quota", "rate limit", "rate_limit"])
+
+
 async def run_pipeline(user_prompt: str, stream_callback) -> PipelineState:
     """
     Execute the full debate pipeline.
@@ -24,7 +35,12 @@ async def run_pipeline(user_prompt: str, stream_callback) -> PipelineState:
 
     # ── Stage 1: Extract intent ──────────────────────────────────────
     await stream_callback("stage", "Extracting intent...")
-    intent = await intent_extractor.run(user_prompt)
+    try:
+        intent = await intent_extractor.run(user_prompt)
+    except Exception as e:
+        if _is_rate_limit(e):
+            raise RateLimitError("Rate limit hit during intent extraction. Please wait and try again.")
+        raise
 
     state = PipelineState(
         user_prompt=user_prompt,
@@ -44,25 +60,33 @@ async def run_pipeline(user_prompt: str, stream_callback) -> PipelineState:
     for round_num in range(1, MAX_ROUNDS + 1):
         state.round = round_num
 
-        # Stage 2: Propose (round 1) or Refine (rounds 2+)
-        if round_num == 1:
-            await stream_callback("stage", f"Round {round_num}: Drafting...")
-            state.current_answer = await proposer.run(state)
-        else:
-            await stream_callback("stage", f"Round {round_num}: Refining...")
-            state.current_answer = await refiner.run(state)
+        try:
+            # Stage 2: Propose (round 1) or Refine (rounds 2+)
+            if round_num == 1:
+                await stream_callback("stage", f"Round {round_num}: Drafting...")
+                state.current_answer = await proposer.run(state)
+            else:
+                await stream_callback("stage", f"Round {round_num}: Refining...")
+                state.current_answer = await refiner.run(state)
 
-        # Stage 3: Critique
-        await stream_callback("stage", f"Round {round_num}: Critiquing...")
-        critique_result = await critic.run(state)
-        state.issues = critique_result.issues
+            # Stage 3: Critique
+            await stream_callback("stage", f"Round {round_num}: Critiquing...")
+            critique_result = await critic.run(state)
+            state.issues = critique_result.issues
 
-        # Stage 4: Judge
-        await stream_callback("stage", f"Round {round_num}: Judging...")
-        verdict = await judge.run(state)
-        state.previous_score = state.score
-        state.score = verdict.score
-        state.passed = verdict.passed
+            # Stage 4: Judge
+            await stream_callback("stage", f"Round {round_num}: Judging...")
+            verdict = await judge.run(state)
+            state.previous_score = state.score
+            state.score = verdict.score
+            state.passed = verdict.passed
+
+        except Exception as e:
+            if _is_rate_limit(e):
+                raise RateLimitError(
+                    f"Rate limit hit during round {round_num}. Please wait a moment and try again."
+                )
+            raise
 
         # Record this round for audit trail
         state.rounds_history.append(
