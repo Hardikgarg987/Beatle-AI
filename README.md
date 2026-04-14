@@ -34,7 +34,7 @@ Stop if: passed  OR  round ≥ 3  OR  score_delta < 0.05
 |------------|-------------------------|
 | Frontend   | Next.js 14, Tailwind CSS |
 | Backend    | FastAPI, Pydantic AI    |
-| LLMs       | Gemini 1.5 Pro/Flash + Llama 3.1 70B (Groq) |
+| LLMs       | Gemini 2.5 Pro/Flash + Llama 3.3 70B (Groq) |
 | Database   | PostgreSQL via Supabase |
 | Streaming  | Server-Sent Events      |
 
