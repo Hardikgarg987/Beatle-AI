@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import ThemeToggle from "./components/ThemeToggle";
 import PromptInput from "./components/PromptInput";
 import DirectPanel from "./components/DirectPanel";
 import RefinedPanel, {
   StageInfo,
   PipelineResult,
 } from "./components/RefinedPanel";
+import LogsPanel from "./components/LogsPanel";
 
 export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
@@ -19,7 +21,6 @@ export default function Home() {
   const [errorMessage, setErrorMessage] = useState("");
 
   const handleSubmit = useCallback(async (prompt: string) => {
-    // Reset state
     setIsLoading(true);
     setIsProcessing(true);
     setDirectAnswer("");
@@ -29,7 +30,6 @@ export default function Home() {
     setErrorMessage("");
 
     try {
-      // 1. Start pipeline via /api/run
       const runRes = await fetch("/api/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -39,19 +39,14 @@ export default function Home() {
       if (!runRes.ok) {
         const errData = await runRes.json().catch(() => ({}));
         const detail = errData.detail || errData.error || "Failed to start pipeline";
-
-        // Check if this is a rate limit / quota error
         if (
-          runRes.status === 503 ||
-          runRes.status === 429 ||
+          runRes.status === 503 || runRes.status === 429 ||
           detail.toLowerCase().includes("quota") ||
           detail.toLowerCase().includes("rate limit")
         ) {
-          setErrorMessage(
-            "⚡ API rate limit exceeded. Your API quota has been exhausted. Please wait a few minutes and try again, or check your API key billing plan."
-          );
+          setErrorMessage("API rate limit exceeded. Please wait a few minutes and try again.");
         } else {
-          setErrorMessage(`❌ ${detail}`);
+          setErrorMessage(detail);
         }
         setIsLoading(false);
         setIsProcessing(false);
@@ -61,27 +56,17 @@ export default function Home() {
       const runData = await runRes.json();
       setSessionId(runData.session_id);
       setDirectAnswer(runData.direct_answer);
-      setIsLoading(false); // Direct answer is ready
+      setIsLoading(false);
 
-      // 2. Connect to SSE stream for refined answer
-      const evtSource = new EventSource(
-        `/api/stream?sessionId=${runData.session_id}`
-      );
-
+      const evtSource = new EventSource(`/api/stream?sessionId=${runData.session_id}`);
       let issueCount = 0;
 
       evtSource.addEventListener("stage", (e) => {
-        const stageText = e.data;
-
         setStages((prev) => {
-          // Mark previous active as done, add new active
           const updated = prev.map((s) =>
             s.status === "active" ? { ...s, status: "done" as const } : s
           );
-          return [
-            ...updated,
-            { name: stageText, status: "active" as const },
-          ];
+          return [...updated, { name: e.data, status: "active" as const }];
         });
       });
 
@@ -90,9 +75,7 @@ export default function Home() {
           const roundData = JSON.parse(e.data);
           issueCount += roundData.issues?.length ?? 0;
           setTotalIssuesResolved(issueCount);
-        } catch {
-          // ignore parse errors
-        }
+        } catch { /* ignore */ }
       });
 
       evtSource.addEventListener("done", (e) => {
@@ -105,28 +88,20 @@ export default function Home() {
             passed: state.passed,
             rounds_history: state.rounds_history || [],
           });
-        } catch {
-          // ignore parse errors
-        }
-
-        setStages((prev) =>
-          prev.map((s) =>
-            s.status === "active" ? { ...s, status: "done" as const } : s
-          )
-        );
+        } catch { /* ignore */ }
+        setStages((prev) => prev.map((s) =>
+          s.status === "active" ? { ...s, status: "done" as const } : s
+        ));
         setIsProcessing(false);
         evtSource.close();
       });
 
-      // Handle rate_limit events from the SSE stream (mid-pipeline)
       evtSource.addEventListener("rate_limit", (e) => {
         try {
           const data = JSON.parse(e.data);
-          setErrorMessage(
-            `⚡ ${data.message || "API rate limit exceeded. Please wait a moment and try again."}`
-          );
+          setErrorMessage(data.message || "API rate limit exceeded.");
         } catch {
-          setErrorMessage("⚡ API rate limit exceeded. Please wait a moment and try again.");
+          setErrorMessage("API rate limit exceeded.");
         }
         setIsProcessing(false);
         evtSource.close();
@@ -135,10 +110,8 @@ export default function Home() {
       evtSource.addEventListener("error", (e) => {
         try {
           const data = JSON.parse((e as MessageEvent).data || "{}");
-          setErrorMessage(`❌ ${data.message || "An error occurred during the debate pipeline."}`);
-        } catch {
-          // SSE connection error (no data), just stop processing
-        }
+          setErrorMessage(data.message || "An error occurred.");
+        } catch { /* SSE disconnect */ }
         setIsProcessing(false);
         evtSource.close();
       });
@@ -147,110 +120,116 @@ export default function Home() {
         setIsProcessing(false);
         evtSource.close();
       };
-    } catch (err) {
-      console.error("Pipeline error:", err);
-      setErrorMessage("❌ Could not connect to the server. Please make sure the backend is running.");
+    } catch {
+      setErrorMessage("Could not connect to the server.");
       setIsLoading(false);
       setIsProcessing(false);
     }
   }, []);
 
+  const hasResults = directAnswer || isLoading || isProcessing;
+
   return (
     <main className="flex-1 flex flex-col">
-      {/* Header */}
+      {/* ── Header ──────────────────────────────────────────────────── */}
       <header
-        className="flex items-center justify-between px-6 py-4"
-        style={{ borderBottom: "1px solid var(--border)" }}
+        className="flex items-center justify-between px-6 py-3"
+        style={{ borderBottom: "1px solid var(--border-subtle)" }}
       >
         <div className="flex items-center gap-3">
           <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold"
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold"
             style={{
-              background: "linear-gradient(135deg, var(--accent), #8b5cf6)",
+              background: "linear-gradient(135deg, var(--accent), #6d28d9)",
               color: "white",
+              boxShadow: "0 2px 8px rgba(139, 92, 246, 0.25)",
             }}
           >
             B
           </div>
-          <h1 className="text-lg font-bold tracking-tight">
+          <span className="text-sm font-semibold tracking-tight" style={{ color: "var(--text-primary)" }}>
             Beatle
-          </h1>
+          </span>
           <span
-            className="text-xs px-2 py-0.5 rounded-full"
+            className="text-[10px] font-medium px-2 py-0.5 rounded-md"
             style={{
-              background: "var(--surface-2)",
+              background: "var(--bg-elevated)",
               color: "var(--text-muted)",
+              border: "1px solid var(--border-subtle)",
             }}
           >
-            Debate Engine
+            v1.0
           </span>
         </div>
 
-        <div className="flex items-center gap-2 text-xs" style={{ color: "var(--text-muted)" }}>
-          <div
-            className="w-1.5 h-1.5 rounded-full"
-            style={{ background: "var(--green)" }}
-          />
-          5 Agents Ready
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 text-[10px]" style={{ color: "var(--text-muted)" }}>
+            <div
+              className="w-1.5 h-1.5 rounded-full"
+              style={{ background: "var(--green)", boxShadow: "0 0 4px var(--green)" }}
+            />
+            5 Agents
+          </div>
+          <ThemeToggle />
         </div>
       </header>
 
-      {/* Prompt area */}
-      <section className="px-6 py-6 max-w-4xl mx-auto w-full">
-        <div className="text-center mb-6">
-          <h2 className="text-2xl font-bold mb-2">
-            Ask anything. Get a{" "}
-            <span
-              style={{
-                background: "linear-gradient(135deg, var(--accent-light), var(--green))",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-              }}
+      {/* ── Hero / Prompt ───────────────────────────────────────────── */}
+      <section
+        className="px-6 py-8 max-w-3xl mx-auto w-full"
+        style={{
+          paddingTop: hasResults ? "2rem" : "6rem",
+          transition: "padding 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
+        }}
+      >
+        {!hasResults && (
+          <div className="text-center mb-8 animate-fade-in">
+            <h2
+              className="text-2xl font-bold mb-2 tracking-tight"
+              style={{ color: "var(--text-primary)" }}
             >
-              verified
-            </span>{" "}
-            answer.
-          </h2>
-          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-            Your prompt runs through 5 AI agents — drafted, challenged, revised, and scored.
-          </p>
-        </div>
+              Ask anything.
+            </h2>
+            <p className="text-sm" style={{ color: "var(--text-muted)" }}>
+              Your prompt runs through 5 AI agents — drafted, challenged, revised, and scored.
+            </p>
+          </div>
+        )}
         <PromptInput onSubmit={handleSubmit} isLoading={isLoading} />
       </section>
 
-      {/* Error banner */}
+      {/* ── Error Banner ────────────────────────────────────────────── */}
       {errorMessage && (
-        <section className="px-6 max-w-4xl mx-auto w-full animate-fade-in-up">
+        <section className="px-6 max-w-3xl mx-auto w-full animate-fade-in-up">
           <div
-            className="flex items-start gap-3 px-4 py-3 rounded-xl text-sm"
+            className="flex items-start gap-3 px-4 py-3 rounded-xl text-xs"
             style={{
-              background: errorMessage.startsWith("⚡")
-                ? "rgba(251,191,36,0.1)"
-                : "rgba(239,68,68,0.1)",
-              border: `1px solid ${
-                errorMessage.startsWith("⚡")
-                  ? "rgba(251,191,36,0.3)"
-                  : "rgba(239,68,68,0.3)"
-              }`,
-              color: errorMessage.startsWith("⚡") ? "#fbbf24" : "#f87171",
+              background: "var(--red-subtle)",
+              border: "1px solid rgba(239,68,68,0.15)",
+              color: "var(--red)",
             }}
           >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-shrink-0 mt-0.5">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="15" y1="9" x2="9" y2="15"/>
+              <line x1="9" y1="9" x2="15" y2="15"/>
+            </svg>
             <span className="flex-1">{errorMessage}</span>
             <button
               onClick={() => setErrorMessage("")}
-              className="text-xs opacity-60 hover:opacity-100 transition-opacity cursor-pointer px-2 py-0.5 rounded"
-              style={{ background: "rgba(255,255,255,0.05)" }}
+              className="text-[10px] opacity-50 hover:opacity-100 transition-opacity cursor-pointer px-1.5 py-0.5 rounded"
+              style={{ background: "rgba(239,68,68,0.1)" }}
             >
-              Dismiss
+              ✕
             </button>
           </div>
         </section>
       )}
 
-      {/* Side-by-side panels */}
-      {(directAnswer || isLoading || isProcessing) && (
-        <section className="flex-1 px-6 pb-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 h-full" style={{ minHeight: "500px" }}>
+      {/* ── Response Panels ─────────────────────────────────────────── */}
+      {hasResults && (
+        <section className="flex-1 px-6 pb-6 animate-fade-in-up">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" style={{ minHeight: "480px" }}>
             <DirectPanel
               answer={directAnswer}
               sessionId={sessionId}
@@ -264,18 +243,28 @@ export default function Home() {
               totalIssuesResolved={totalIssuesResolved}
             />
           </div>
+
+          {/* Logs Panel */}
+          <div className="mt-4">
+            <LogsPanel
+              stages={stages}
+              result={result}
+              isProcessing={isProcessing}
+              totalIssuesResolved={totalIssuesResolved}
+            />
+          </div>
         </section>
       )}
 
-      {/* Footer */}
+      {/* ── Footer ──────────────────────────────────────────────────── */}
       <footer
-        className="px-6 py-3 text-center text-xs"
+        className="px-6 py-3 text-center text-[10px]"
         style={{
           color: "var(--text-muted)",
-          borderTop: "1px solid var(--border)",
+          borderTop: "1px solid var(--border-subtle)",
         }}
       >
-        Beatle v1.0 — Multi-agent debate engine powered by Gemini &amp; Llama
+        Beatle — Multi-agent debate engine powered by Gemini, Groq & Ollama
       </footer>
     </main>
   );

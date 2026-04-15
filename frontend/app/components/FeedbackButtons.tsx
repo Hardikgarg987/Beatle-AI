@@ -47,7 +47,7 @@ export default function FeedbackButtons({
         style={{
           background:
             selected === "up" ? "var(--green-glow)" : "transparent",
-          border: `1px solid ${selected === "up" ? "var(--green)" : "var(--border)"}`,
+          border: `1px solid ${selected === "up" ? "var(--green)" : "var(--border-default)"}`,
           color: selected === "up" ? "var(--green)" : "var(--text-secondary)",
           opacity: selected === "down" ? 0.3 : 1,
         }}
@@ -63,8 +63,8 @@ export default function FeedbackButtons({
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 disabled:cursor-default"
         style={{
           background:
-            selected === "down" ? "var(--red-glow)" : "transparent",
-          border: `1px solid ${selected === "down" ? "var(--red)" : "var(--border)"}`,
+            selected === "down" ? "var(--red-subtle)" : "transparent",
+          border: `1px solid ${selected === "down" ? "var(--red)" : "var(--border-default)"}`,
           color: selected === "down" ? "var(--red)" : "var(--text-secondary)",
           opacity: selected === "up" ? 0.3 : 1,
         }}
