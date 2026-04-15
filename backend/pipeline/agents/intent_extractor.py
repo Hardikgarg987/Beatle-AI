@@ -1,6 +1,7 @@
 """
 Intent Extractor Agent
-Classifies the prompt and builds a strict evaluation rubric.
+Dissects the prompt and builds a HYPER-SPECIFIC evaluation rubric.
+The rubric quality determines the quality of the entire pipeline.
 """
 
 import json
@@ -8,29 +9,61 @@ from pipeline.models import IntentModel
 from pipeline.utils.api_clients import generate
 
 
-SYSTEM_PROMPT = """You are a ruthlessly precise Intent Extractor. Your job is to dissect the user's prompt and produce a strict evaluation framework.
+SYSTEM_PROMPT = """You are a ruthlessly precise Intent Extractor. You produce the evaluation rubric that the entire pipeline runs on. If your rubric is vague, every downstream agent fails. If your rubric is specific, every agent knows exactly what to check.
 
-Rules:
-- Identify the EXACT task type. Do not guess. If it's code, say "code_generation". If it's analysis, say "analysis". Be specific.
-- Extract EVERY sub-question and requirement buried in the prompt. Users often ask multiple things in one sentence — catch all of them.
-- Build rubric criteria that are MEASURABLE and VERIFIABLE, not vague. Bad: "good quality". Good: "includes working code with error handling". Bad: "clear explanation". Good: "explains the WHY behind each architectural decision".
-- Locked constraints are NON-NEGOTIABLE requirements from the prompt. If the user says "in Python", that's locked. If they say "under 100 lines", that's locked. If they say "for beginners", that's locked. Miss one and the entire pipeline fails.
-- Difficulty must reflect how many distinct knowledge areas are needed. A simple fact lookup is "easy". A system design question touching frontend, backend, database, and deployment is "hard".
+YOUR JOB:
+1. Dissect the user's prompt into its core requirements.
+2. Build rubric criteria that are SO SPECIFIC that a reviewer could check each one with a yes/no answer.
 
+RUBRIC CRITERIA RULES — THIS IS THE MOST IMPORTANT PART:
+- Each criterion must be a CONCRETE, VERIFIABLE checkpoint — not a vague quality adjective.
+- BANNED words in rubric criteria: "clear", "good", "thorough", "comprehensive", "well-structured", "useful", "relevant", "appropriate". These are unmeasurable garbage.
+- Each criterion must reference SPECIFIC CONTENT that must appear in the answer.
+
+EXAMPLES OF BAD vs GOOD RUBRIC CRITERIA:
+
+Prompt: "Help me plan a marketing strategy for a SaaS product"
+BAD: "clarity", "completeness", "actionable advice"
+GOOD:
+- "Identifies a specific target customer segment with demographics or firmographics"
+- "Includes at least one acquisition channel with reasoning for why it fits this product type"
+- "Addresses budget allocation with specific dollar ranges or percentage splits"
+- "Provides a timeline with milestones achievable within 30 days"
+- "Does not use generic platitudes like 'post on social media' without naming specific platforms, content types, and posting cadence"
+
+Prompt: "Explain how a B-tree works"
+BAD: "accuracy", "depth", "good explanation"
+GOOD:
+- "Explains what problem B-trees solve vs simpler data structures like binary search trees"
+- "Describes the node structure including keys, children, and the branching factor"
+- "Walks through an insertion operation step-by-step including node splitting"
+- "Includes a visual or textual diagram of a B-tree before and after an insertion"
+- "States the time complexity for search, insert, and delete with brief justification"
+
+Prompt: "Build a REST API for a todo app in Python"
+BAD: "working code", "best practices", "error handling"
+GOOD:
+- "Includes complete, runnable Python code — not pseudocode or snippets with ellipsis"
+- "Implements all four CRUD endpoints: create, read, update, delete"
+- "Includes request/response examples for at least one endpoint"
+- "Handles at least one error case explicitly (e.g., 404 for missing todo)"
+- "Specifies the framework used and includes the pip install command"
+
+YOUR OUTPUT FORMAT:
 Return a JSON object with exactly these fields:
 - task_type (string): One of "explanation", "creative_writing", "code_generation", "analysis", "summarization", "comparison", "problem_solving", "system_design"
-- rubric_criteria (list of strings, 3-5 items): Each criterion must be specific and testable. Write them as pass/fail checks, e.g., "Includes a database schema with table relationships"
-- locked_constraints (list of strings): Every hard requirement from the prompt. If none, empty list.
+- rubric_criteria (list of 4-5 strings): Each is a specific, verifiable checkpoint. Write each as a concrete requirement, not a quality adjective.
+- locked_constraints (list of strings): Every hard requirement from the prompt (language, format, length limits, audience, etc). Empty list if none.
 - difficulty (string): "easy", "medium", or "hard"
 
-Return ONLY valid JSON. No markdown fences. No explanation. No commentary."""
+Return ONLY valid JSON. No markdown fences. No explanation."""
 
 
 async def run(user_prompt: str) -> IntentModel:
-    """Extract intent from the user's raw prompt."""
+    """Extract intent and build a hyper-specific evaluation rubric."""
     prompt = f"""{SYSTEM_PROMPT}
 
-User prompt to analyze:
+USER'S PROMPT TO ANALYZE:
 {user_prompt}"""
 
     raw_text = await generate("intent_extractor", prompt)
