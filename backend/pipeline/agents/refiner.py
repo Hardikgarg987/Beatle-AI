@@ -1,11 +1,10 @@
 """
 Refiner Agent
 Revises the draft to address accepted issues from the Critic.
-Model: Gemini Pro (quality generation needed for revision)
 """
 
 from pipeline.models import PipelineState
-from pipeline.utils.api_clients import get_refiner_client
+from pipeline.utils.api_clients import generate
 
 
 SYSTEM_PROMPT = """You are a Refiner in an AI answer-quality system.
@@ -33,8 +32,6 @@ async def run(state: PipelineState) -> str:
     Revise the current answer to address critic issues.
     Returns the revised answer as a plain string.
     """
-    client, model = get_refiner_client()
-
     prompt = f"""{SYSTEM_PROMPT}
 
 User prompt: {state.user_prompt}
@@ -48,8 +45,4 @@ Issues to address:
 Rubric criteria: {', '.join(state.rubric_criteria)}
 Locked constraints: {', '.join(state.locked_constraints) if state.locked_constraints else 'None'}"""
 
-    response = await client.aio.models.generate_content(
-        model=model,
-        contents=prompt,
-    )
-    return response.text.strip()
+    return await generate("refiner", prompt)

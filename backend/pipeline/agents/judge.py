@@ -1,12 +1,11 @@
 """
 Judge Agent
 Scores the answer against the rubric and decides pass/fail.
-Model: Llama 3.1 70B via Groq (ultra-fast scoring, different model family reduces bias)
 """
 
 import json
 from pipeline.models import PipelineState, JudgeModel
-from pipeline.utils.api_clients import get_judge_client
+from pipeline.utils.api_clients import generate
 from config import PASS_THRESHOLD
 
 
@@ -42,8 +41,6 @@ async def run(state: PipelineState) -> JudgeModel:
     Score the current answer against the rubric.
     Returns a JudgeModel with score, pass/fail, remaining issues, and improvement delta.
     """
-    client, model_name = get_judge_client()
-
     prompt = f"""{SYSTEM_PROMPT.replace("{pass_threshold}", str(PASS_THRESHOLD))}
 
 User prompt: {state.user_prompt}
@@ -56,13 +53,7 @@ Locked constraints: {', '.join(state.locked_constraints) if state.locked_constra
 Previous score: {state.previous_score}
 Current round: {state.round}"""
 
-    response = client.chat.completions.create(
-        model=model_name,
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.1,
-    )
-
-    raw_text = response.choices[0].message.content.strip()
+    raw_text = await generate("judge", prompt)
 
     # Strip markdown code fences if present
     if raw_text.startswith("```"):

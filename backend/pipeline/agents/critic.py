@@ -1,12 +1,11 @@
 """
 Critic Agent
 Finds up to 3 specific issues in the current draft.
-Model: Gemini Flash (fast analysis, structured issue spotting)
 """
 
 import json
 from pipeline.models import PipelineState, CritiqueModel
-from pipeline.utils.api_clients import get_critic_client
+from pipeline.utils.api_clients import generate
 
 
 SYSTEM_PROMPT = """You are a Critic in an AI answer-quality system.
@@ -33,8 +32,6 @@ async def run(state: PipelineState) -> CritiqueModel:
     Critique the current answer against the rubric.
     Returns a CritiqueModel with issues, severity, and suggested focus.
     """
-    client, model = get_critic_client()
-
     prompt = f"""{SYSTEM_PROMPT}
 
 User prompt: {state.user_prompt}
@@ -45,11 +42,7 @@ Current draft answer:
 Rubric criteria: {', '.join(state.rubric_criteria)}
 Locked constraints: {', '.join(state.locked_constraints) if state.locked_constraints else 'None'}"""
 
-    response = await client.aio.models.generate_content(
-        model=model,
-        contents=prompt,
-    )
-    raw_text = response.text.strip()
+    raw_text = await generate("critic", prompt)
 
     # Strip markdown code fences if present
     if raw_text.startswith("```"):

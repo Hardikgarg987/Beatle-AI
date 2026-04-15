@@ -1,21 +1,31 @@
 """
 Centralized configuration for the LLM Debate Engine.
-Change agent models, thresholds, and server settings here.
+Change agent models, providers, thresholds, and server settings here.
+
+Each agent can use a different provider:
+  - "gemini"  → Google Gemini API (cloud, needs API key)
+  - "groq"    → Groq API (cloud, needs API key)
+  - "ollama"  → Ollama local server (free, no API key needed)
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Dict
 
 
 # ── Agent Model Assignments ──────────────────────────────────────────
-# Change the model name to swap which LLM an agent uses.
-# The env_var controls which API key is loaded for that agent.
+# Change the provider and model to swap which LLM an agent uses.
+# The env_var controls which API key is loaded (ignored for ollama).
+#
+# Example configs:
+#   provider="gemini",  model="gemini-2.5-flash",         env_var="GEMINI_KEY_1"
+#   provider="groq",    model="llama-3.3-70b-versatile",  env_var="GROQ_KEY_1"
+#   provider="ollama",  model="llama3.1",                 env_var=""
 
 @dataclass
 class AgentConfig:
     model: str
-    provider: str          # "gemini" or "groq"
-    env_var: str           # environment variable holding the API key
+    provider: str          # "gemini", "groq", or "ollama"
+    env_var: str           # environment variable holding the API key (leave "" for ollama)
 
 AGENTS: Dict[str, AgentConfig] = {
     "intent_extractor": AgentConfig(
@@ -44,6 +54,12 @@ AGENTS: Dict[str, AgentConfig] = {
         env_var="GROQ_KEY_1",
     ),
 }
+
+
+# ── Ollama Settings ──────────────────────────────────────────────────
+# Only used when an agent's provider is set to "ollama".
+# Change the base URL if your Ollama server is running on a different host/port.
+OLLAMA_BASE_URL = "http://localhost:11434"
 
 
 # ── Pipeline Settings ────────────────────────────────────────────────

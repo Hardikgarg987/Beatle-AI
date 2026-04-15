@@ -1,12 +1,11 @@
 """
 Intent Extractor Agent
 Understands what the user wants and sets the evaluation rubric.
-Model: Gemini Flash (fast classification, structured output)
 """
 
 import json
 from pipeline.models import IntentModel
-from pipeline.utils.api_clients import get_intent_client
+from pipeline.utils.api_clients import generate
 
 
 SYSTEM_PROMPT = """You are an Intent Extractor for an AI answer-quality system.
@@ -25,14 +24,8 @@ async def run(user_prompt: str) -> IntentModel:
     Extract intent from the user's raw prompt.
     Returns an IntentModel with task_type, rubric, constraints, and difficulty.
     """
-    client, model = get_intent_client()
-
-    response = await client.aio.models.generate_content(
-        model=model,
-        contents=f"{SYSTEM_PROMPT}\n\nUser prompt:\n{user_prompt}",
-    )
-
-    raw_text = response.text.strip()
+    prompt = f"{SYSTEM_PROMPT}\n\nUser prompt:\n{user_prompt}"
+    raw_text = await generate("intent_extractor", prompt)
 
     # Strip markdown code fences if present
     if raw_text.startswith("```"):

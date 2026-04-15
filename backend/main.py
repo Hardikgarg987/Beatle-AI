@@ -71,15 +71,10 @@ async def api_run(req: RunRequest):
     active_streams[session_id] = queue
 
     # Generate direct answer (single-model, no loop) ─────────────────
-    from pipeline.utils.api_clients import get_proposer_client
+    from pipeline.utils.api_clients import generate
 
     try:
-        client, model = get_proposer_client()
-        direct_response = await client.aio.models.generate_content(
-            model=model,
-            contents=req.prompt,
-        )
-        direct_answer = direct_response.text
+        direct_answer = await generate("proposer", req.prompt)
     except Exception as e:
         # Clean up the queue since we failed before starting the pipeline
         active_streams.pop(session_id, None)

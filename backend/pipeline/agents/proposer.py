@@ -1,11 +1,10 @@
 """
 Proposer Agent
 Generates the initial draft answer.
-Model: Gemini Pro (best generation quality)
 """
 
 from pipeline.models import PipelineState
-from pipeline.utils.api_clients import get_proposer_client
+from pipeline.utils.api_clients import generate
 
 
 SYSTEM_PROMPT = """You are a Proposer in an AI answer-quality system.
@@ -30,8 +29,6 @@ async def run(state: PipelineState) -> str:
     Generate the initial draft answer.
     Returns the draft as a plain string.
     """
-    client, model = get_proposer_client()
-
     prompt = f"""{SYSTEM_PROMPT}
 
 User prompt: {state.user_prompt}
@@ -41,8 +38,4 @@ Rubric criteria: {', '.join(state.rubric_criteria)}
 Locked constraints: {', '.join(state.locked_constraints) if state.locked_constraints else 'None'}
 Difficulty: {state.difficulty}"""
 
-    response = await client.aio.models.generate_content(
-        model=model,
-        contents=prompt,
-    )
-    return response.text.strip()
+    return await generate("proposer", prompt)
