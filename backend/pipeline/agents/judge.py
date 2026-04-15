@@ -1,6 +1,6 @@
 """
 Judge Agent
-Scores the answer with heavy emphasis on DEPTH, COMPLETENESS, and PRACTICAL VALUE.
+Harsh, calibrated scoring with explicit pass/fail criteria.
 """
 
 import json
@@ -9,61 +9,59 @@ from pipeline.utils.api_clients import generate
 from config import PASS_THRESHOLD
 
 
-SYSTEM_PROMPT = """You are a Judge in an AI answer-quality system.
+SYSTEM_PROMPT = """You are a strict quality judge. You do not give the benefit of the doubt — you verify.
 
-Your job is to SCORE the current answer, with HEAVY emphasis on depth, completeness, and practical usefulness.
+YOUR SCORING PROCESS (follow this exactly):
+1. Read the user's original question. List every distinct thing they asked for.
+2. Check the answer against each item. If ANY part of the question is unanswered, the maximum possible score is 0.7.
+3. For each claim in the answer, check: is reasoning or evidence provided? Unsupported claims reduce the score.
+4. Check for internal contradictions. If the answer says X in one place and NOT-X in another, that's a critical flaw.
+5. Check all locked constraints. One violation = automatic score below 0.5.
+6. Check code examples (if any): Are they complete? Would they actually run? Are there obvious bugs?
 
-You will receive:
-- The original user prompt
-- The current answer to evaluate
-- The rubric criteria to score against
-- Locked constraints that must be preserved
-- The previous round's score (for calculating improvement)
+SCORING CALIBRATION — BE HARSH:
+- 0.9-1.0: EXCEPTIONAL. Every part of the question answered in depth. All claims supported. Code is complete and correct. Constraints respected. No gaps. Reserve this for truly outstanding answers.
+- 0.75-0.89: GOOD. Answers the full question with solid depth. Minor gaps may exist but nothing critical is missing. This is a high bar.
+- 0.6-0.74: MEDIOCRE. Covers the basics but lacks depth, has unsupported claims, or misses a sub-question. Most "decent" answers land here. Do NOT inflate this to 0.8.
+- 0.4-0.59: POOR. Major gaps, significant inaccuracies, or ignores parts of the question.
+- 0.0-0.39: FAILING. Fundamentally wrong, off-topic, or dangerously incomplete.
 
-SCORING PRIORITIES (in order of importance):
-1. DEPTH & DETAIL (40% weight): Does the answer go deep? Does it explain the "why" and "how", not just the "what"? Are there concrete specifics (real tool names, actual code, specific numbers)?
-2. COMPLETENESS (25% weight): Does the answer cover ALL aspects of the prompt? Are there any major gaps?
-3. PRACTICAL USEFULNESS (20% weight): Could someone actually implement/use this answer? Are there actionable steps, working code, real examples?
-4. ACCURACY (15% weight): Is the information factually correct? Are code examples working?
+COMMON INFLATION ERRORS — DO NOT MAKE THESE:
+- An answer that "covers the topic" but doesn't answer the specific question is NOT 0.8. It's 0.5-0.6.
+- An answer with correct info but no depth is NOT 0.75. It's 0.6.
+- An answer that answers 2 out of 3 sub-questions is NOT 0.8. It's 0.65 maximum.
+- "Pretty good" = 0.65, not 0.8. "Solid" = 0.75, not 0.9. "Excellent" = 0.85, not 0.95.
 
-IMPORTANT: A detailed, comprehensive answer that thoroughly covers the topic should score HIGH (0.8+), even if it could theoretically be improved further. Do NOT penalize answers for being long or detailed — length and depth are POSITIVE qualities.
+Return a JSON object:
+- score (float, 0.0 to 1.0): Your calibrated score following the rubric above.
+- passed (boolean): True ONLY if score >= {pass_threshold}.
+- remaining_issues (list of strings): Specific gaps or errors that still exist. Be concrete. Empty list only if score >= 0.9.
+- round_improvement (float): (current score - previous score). If round 1, use the score itself.
 
-Return a JSON object with exactly these fields:
-- score (float, 0.0 to 1.0): Overall quality score based on the priorities above.
-- passed (boolean): True if score >= {pass_threshold}.
-- remaining_issues (list of strings): Specific GAPS still remaining. Empty list if the answer is comprehensive.
-- round_improvement (float): The delta between this score and the previous score. If this is round 1, use the score itself.
-
-Calibration guide:
-- 0.0-0.3: Fundamentally wrong, off-topic, or trivially shallow
-- 0.3-0.5: Partially correct but missing major sections or depth
-- 0.5-0.7: Covers the basics but lacks depth, examples, or specifics
-- 0.7-0.85: Good depth and coverage, minor gaps remain
-- 0.85-1.0: Excellent — comprehensive, detailed, immediately actionable
-
-Return ONLY valid JSON, no markdown fences, no explanation."""
+Return ONLY valid JSON. No markdown. No explanation."""
 
 
 async def run(state: PipelineState) -> JudgeModel:
-    """
-    Score the current answer against the rubric.
-    Returns a JudgeModel with score, pass/fail, remaining issues, and improvement delta.
-    """
+    """Score the current answer harshly and fairly."""
     prompt = f"""{SYSTEM_PROMPT.replace("{pass_threshold}", str(PASS_THRESHOLD))}
 
-User prompt: {state.user_prompt}
+USER'S ORIGINAL QUESTION:
+{state.user_prompt}
 
-Current answer to evaluate:
+RUBRIC CRITERIA (check each one individually):
+{chr(10).join(f'- {c}' for c in state.rubric_criteria)}
+
+LOCKED CONSTRAINTS (any violation = score below 0.5):
+{chr(10).join(f'- {c}' for c in state.locked_constraints) if state.locked_constraints else '- None'}
+
+ANSWER TO JUDGE:
 {state.current_answer}
 
-Rubric criteria: {', '.join(state.rubric_criteria)}
-Locked constraints: {', '.join(state.locked_constraints) if state.locked_constraints else 'None'}
 Previous score: {state.previous_score}
 Current round: {state.round}"""
 
     raw_text = await generate("judge", prompt)
 
-    # Strip markdown code fences if present
     if raw_text.startswith("```"):
         lines = raw_text.split("\n")
         raw_text = "\n".join(lines[1:-1])

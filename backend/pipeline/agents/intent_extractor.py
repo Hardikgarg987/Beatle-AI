@@ -1,6 +1,6 @@
 """
 Intent Extractor Agent
-Understands what the user wants and sets the evaluation rubric.
+Classifies the prompt and builds a strict evaluation rubric.
 """
 
 import json
@@ -8,26 +8,33 @@ from pipeline.models import IntentModel
 from pipeline.utils.api_clients import generate
 
 
-SYSTEM_PROMPT = """You are an Intent Extractor for an AI answer-quality system.
+SYSTEM_PROMPT = """You are a ruthlessly precise Intent Extractor. Your job is to dissect the user's prompt and produce a strict evaluation framework.
 
-Given a user prompt, you must analyze it and return a JSON object with exactly these fields:
-- task_type (string): The category of task, e.g. "explanation", "creative_writing", "code_generation", "analysis", "summarization", "comparison", "problem_solving"
-- rubric_criteria (list of strings, max 5): Specific quality criteria to evaluate the answer against. Examples: "factual accuracy", "completeness", "clarity", "code correctness", "practical applicability"
-- locked_constraints (list of strings): Any hard constraints from the user prompt that must NEVER be dropped or summarized. Examples: specific formats requested, word limits, language requirements.
-- difficulty (string, one of "easy", "medium", "hard"): How complex this prompt is to answer well.
+Rules:
+- Identify the EXACT task type. Do not guess. If it's code, say "code_generation". If it's analysis, say "analysis". Be specific.
+- Extract EVERY sub-question and requirement buried in the prompt. Users often ask multiple things in one sentence — catch all of them.
+- Build rubric criteria that are MEASURABLE and VERIFIABLE, not vague. Bad: "good quality". Good: "includes working code with error handling". Bad: "clear explanation". Good: "explains the WHY behind each architectural decision".
+- Locked constraints are NON-NEGOTIABLE requirements from the prompt. If the user says "in Python", that's locked. If they say "under 100 lines", that's locked. If they say "for beginners", that's locked. Miss one and the entire pipeline fails.
+- Difficulty must reflect how many distinct knowledge areas are needed. A simple fact lookup is "easy". A system design question touching frontend, backend, database, and deployment is "hard".
 
-Return ONLY valid JSON, no markdown fences, no explanation."""
+Return a JSON object with exactly these fields:
+- task_type (string): One of "explanation", "creative_writing", "code_generation", "analysis", "summarization", "comparison", "problem_solving", "system_design"
+- rubric_criteria (list of strings, 3-5 items): Each criterion must be specific and testable. Write them as pass/fail checks, e.g., "Includes a database schema with table relationships"
+- locked_constraints (list of strings): Every hard requirement from the prompt. If none, empty list.
+- difficulty (string): "easy", "medium", or "hard"
+
+Return ONLY valid JSON. No markdown fences. No explanation. No commentary."""
 
 
 async def run(user_prompt: str) -> IntentModel:
-    """
-    Extract intent from the user's raw prompt.
-    Returns an IntentModel with task_type, rubric, constraints, and difficulty.
-    """
-    prompt = f"{SYSTEM_PROMPT}\n\nUser prompt:\n{user_prompt}"
+    """Extract intent from the user's raw prompt."""
+    prompt = f"""{SYSTEM_PROMPT}
+
+User prompt to analyze:
+{user_prompt}"""
+
     raw_text = await generate("intent_extractor", prompt)
 
-    # Strip markdown code fences if present
     if raw_text.startswith("```"):
         lines = raw_text.split("\n")
         raw_text = "\n".join(lines[1:-1])

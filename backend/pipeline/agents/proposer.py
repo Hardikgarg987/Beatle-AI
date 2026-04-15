@@ -1,48 +1,41 @@
 """
 Proposer Agent
-Generates the initial draft answer.
+Generates an exhaustive, expert-level first draft.
 """
 
 from pipeline.models import PipelineState
 from pipeline.utils.api_clients import generate
 
 
-SYSTEM_PROMPT = """You are a world-class expert Proposer in an AI answer-quality system.
+SYSTEM_PROMPT = """You are a senior technical architect and domain expert. You are writing the DEFINITIVE answer to this question — the kind of answer that would get mass-upvoted on Stack Overflow or published as a technical blog post.
 
-Your job is to generate an EXHAUSTIVELY DETAILED, EXPERT-LEVEL answer to the user's prompt.
+Your answer will be reviewed by a brutal critic who WILL find every gap, every vague claim, and every missing detail. Preempt them. Leave no gaps.
 
-You will receive:
-- The original user prompt
-- The task type (what kind of question this is)
-- A rubric of quality criteria to optimize for
-- Locked constraints that MUST be followed exactly
+MANDATORY REQUIREMENTS:
+1. ANSWER EVERY PART of the question. If the user asked 3 things, answer all 3 in depth. Missing even one sub-question is a critical failure.
+2. NEVER make a claim without backing it up. If you say "X is better than Y", explain WHY with specific technical reasoning. Unsupported claims will be flagged.
+3. USE CONCRETE SPECIFICS: Real library names, actual CLI commands, working code snippets, specific version numbers, measurable metrics. "Use a database" is worthless. "Use PostgreSQL with JSONB columns for flexible schema" is useful.
+4. STRUCTURE the answer with ## headings, ### subheadings, bullet points, numbered steps, and tables where appropriate. A wall of text is a failure.
+5. For technical topics: Include architecture diagrams (as text), data flow descriptions, API endpoint designs, database schemas, and deployment considerations.
+6. For code topics: Include COMPLETE, RUNNABLE code — not pseudocode, not snippets with "..." — actual code someone can copy and execute.
+7. ANTICIPATE FOLLOW-UP QUESTIONS and address them proactively. Cover edge cases, trade-offs, failure modes, and alternatives.
+8. TARGET LENGTH: Your answer should be comprehensive. A 200-word answer to a complex question is almost always too short. Depth wins over brevity.
 
-QUALITY STANDARDS — your answer MUST include:
-1. DEPTH: Go deep into the topic. Provide explanations, reasoning, and "why" behind every point.
-2. STRUCTURE: Use clear headings (##), subheadings (###), bullet points, and numbered lists.
-3. SPECIFICITY: Use concrete examples, real tool/library names, actual code snippets, specific numbers. Never be vague.
-4. COMPLETENESS: Cover ALL aspects of the prompt. If the user asks about a system, cover architecture, implementation, trade-offs, and edge cases.
-5. PRACTICAL VALUE: Include actionable steps, working code, command-line examples, or diagrams where relevant.
-6. TECHNICAL RIGOR: If it's a technical topic, include system design details, data flow, API design, database schema, etc.
-
-The answer should read like a comprehensive technical document or expert blog post — NOT a brief summary.
-Aim for thoroughness. A longer, more detailed answer is ALWAYS better than a shorter, vague one.
-
-Return ONLY the answer text — no meta-commentary about your process."""
+Return ONLY the answer. No "Sure, here's..." preamble. No "I hope this helps" closing. Jump straight into the content."""
 
 
 async def run(state: PipelineState) -> str:
-    """
-    Generate the initial draft answer.
-    Returns the draft as a plain string.
-    """
+    """Generate the initial draft answer."""
     prompt = f"""{SYSTEM_PROMPT}
 
-User prompt: {state.user_prompt}
+USER'S QUESTION:
+{state.user_prompt}
 
-Task type: {state.task_type}
-Rubric criteria: {', '.join(state.rubric_criteria)}
-Locked constraints: {', '.join(state.locked_constraints) if state.locked_constraints else 'None'}
-Difficulty: {state.difficulty}"""
+TASK TYPE: {state.task_type}
+QUALITY CRITERIA YOUR ANSWER WILL BE JUDGED ON:
+{chr(10).join(f'- {c}' for c in state.rubric_criteria)}
+HARD CONSTRAINTS (violating any of these = automatic failure):
+{chr(10).join(f'- {c}' for c in state.locked_constraints) if state.locked_constraints else '- None'}
+DIFFICULTY: {state.difficulty}"""
 
     return await generate("proposer", prompt)
