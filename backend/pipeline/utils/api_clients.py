@@ -36,7 +36,7 @@ async def generate(agent_name: str, prompt: str) -> str:
     elif provider == "groq":
         return await _call_groq(cfg.model, cfg.env_var, prompt)
     elif provider == "ollama":
-        return await _call_ollama(cfg.model, prompt)
+        return await _call_ollama(cfg.model, cfg.env_var, prompt)
     else:
         raise ValueError(
             f"Unknown provider '{cfg.provider}' for agent '{agent_name}'. "
@@ -69,9 +69,14 @@ async def _call_groq(model: str, env_var: str, prompt: str) -> str:
     return response.choices[0].message.content.strip()
 
 
-async def _call_ollama(model: str, prompt: str) -> str:
-    """Call a locally running Ollama server via its REST API."""
-    url = f"{OLLAMA_BASE_URL}/api/generate"
+async def _call_ollama(model: str, env_var: str, prompt: str) -> str:
+    """Call Ollama Cloud API with Bearer token authentication."""
+    api_key = os.getenv(env_var, "")
+    url = f"{OLLAMA_BASE_URL}/generate"
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {api_key}",
+    }
     payload = {
         "model": model,
         "prompt": prompt,
@@ -79,7 +84,7 @@ async def _call_ollama(model: str, prompt: str) -> str:
     }
 
     async with httpx.AsyncClient(timeout=120.0) as client:
-        response = await client.post(url, json=payload)
+        response = await client.post(url, json=payload, headers=headers)
         response.raise_for_status()
         data = response.json()
         return data.get("response", "").strip()
