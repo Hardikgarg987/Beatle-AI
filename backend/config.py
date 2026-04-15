@@ -55,7 +55,7 @@ AGENTS: Dict[str, AgentConfig] = {
         env_var="GEMINI_KEY_1",
     ),
     "proposer": AgentConfig(
-        model="deepseek-r1:70b",
+        model="gpt-oss:20b-cloud",
         provider="ollama",
         env_var="OLLAMA_KEY_1",
     ),
@@ -65,7 +65,7 @@ AGENTS: Dict[str, AgentConfig] = {
         env_var="GROQ_KEY_1",
     ),
     "refiner": AgentConfig(
-        model="deepseek-r1:70b",
+        model="gpt-oss:20b-cloud",
         provider="ollama",
         env_var="OLLAMA_KEY_1",
     ),

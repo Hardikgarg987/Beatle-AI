@@ -1,5 +1,6 @@
 "use client";
 
+import ReactMarkdown from "react-markdown";
 import StageIndicator from "./StageIndicator";
 import QualityCard from "./QualityCard";
 import AuditTrail from "./AuditTrail";
@@ -131,11 +132,8 @@ export default function RefinedPanel({
             />
 
             {/* Final answer */}
-            <div
-              className="prose prose-invert max-w-none text-sm leading-relaxed whitespace-pre-wrap"
-              style={{ color: "var(--foreground)" }}
-            >
-              {result.current_answer}
+            <div className="markdown-body">
+              <ReactMarkdown>{result.current_answer}</ReactMarkdown>
             </div>
 
             {/* Audit trail */}

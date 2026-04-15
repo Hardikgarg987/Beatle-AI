@@ -1,5 +1,6 @@
 "use client";
 
+import ReactMarkdown from "react-markdown";
 import FeedbackButtons from "./FeedbackButtons";
 
 interface DirectPanelProps {
@@ -62,11 +63,8 @@ export default function DirectPanel({
             ))}
           </div>
         ) : answer ? (
-          <div
-            className="prose prose-invert max-w-none text-sm leading-relaxed whitespace-pre-wrap"
-            style={{ color: "var(--foreground)" }}
-          >
-            {answer}
+          <div className="markdown-body">
+            <ReactMarkdown>{answer}</ReactMarkdown>
           </div>
         ) : (
           <div
