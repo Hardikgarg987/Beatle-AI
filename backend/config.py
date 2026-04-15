@@ -50,7 +50,7 @@ class AgentConfig:
 
 AGENTS: Dict[str, AgentConfig] = {
     "intent_extractor": AgentConfig(
-        model="gemini-2.5-flash",
+        model="gemini-3-flash-preview",
         provider="gemini",
         env_var="GEMINI_KEY_1",
     ),

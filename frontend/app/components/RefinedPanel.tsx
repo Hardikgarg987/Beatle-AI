@@ -1,6 +1,7 @@
 "use client";
 
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import StageIndicator from "./StageIndicator";
 import QualityCard from "./QualityCard";
 import AuditTrail from "./AuditTrail";
@@ -133,7 +134,7 @@ export default function RefinedPanel({
 
             {/* Final answer */}
             <div className="markdown-body">
-              <ReactMarkdown>{result.current_answer}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{result.current_answer}</ReactMarkdown>
             </div>
 
             {/* Audit trail */}

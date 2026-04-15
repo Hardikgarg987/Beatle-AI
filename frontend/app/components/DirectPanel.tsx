@@ -1,6 +1,7 @@
 "use client";
 
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import FeedbackButtons from "./FeedbackButtons";
 
 interface DirectPanelProps {
@@ -64,7 +65,7 @@ export default function DirectPanel({
           </div>
         ) : answer ? (
           <div className="markdown-body">
-            <ReactMarkdown>{answer}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{answer}</ReactMarkdown>
           </div>
         ) : (
           <div
