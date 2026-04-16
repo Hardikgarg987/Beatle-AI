@@ -50,27 +50,27 @@ class AgentConfig:
 
 AGENTS: Dict[str, AgentConfig] = {
     "intent_extractor": AgentConfig(
-        model="gemma-4-26b-a4b-it",
+        model="gemini-3.1-flash-lite-preview",
         provider="gemini",
         env_var="GEMINI_KEY_1",
     ),
     "proposer": AgentConfig(
-        model="llama-3.3-70b-versatile",
-        provider="groq",
-        env_var="GROQ_KEY_1",
+        model="gpt-oss:20b-cloud",
+        provider="ollama",
+        env_var="OLLAMA_KEY_1",
     ),
     "critic": AgentConfig(
-        model="gemma-4-26b-a4b-it",
+        model="gemini-3.1-flash-lite-preview",
         provider="gemini",
         env_var="GEMINI_KEY_1",
     ),
     "refiner": AgentConfig(
-        model="llama-3.3-70b-versatile",
-        provider="groq",
-        env_var="GROQ_KEY_1",
+        model="gpt-oss:20b-cloud",
+        provider="ollama",
+        env_var="OLLAMA_KEY_1",
     ),
     "judge": AgentConfig(
-        model="gemma-4-26b-a4b-it",
+        model="gemini-3.1-flash-lite-preview",
         provider="gemini",
         env_var="GEMINI_KEY_1",
     ),
@@ -80,7 +80,7 @@ AGENTS: Dict[str, AgentConfig] = {
 # Automatically selects this model if the user forces a specific provider
 # via the dynamic pipeline UI.
 DEFAULT_MODELS_PER_PROVIDER = {
-    "gemini": "gemma-4-26b-a4b-it",
+    "gemini": "gemini-3-flash-preview",
     "groq": "llama-3.3-70b-versatile",
     "ollama": "gpt-oss:20b-cloud",
 }

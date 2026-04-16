@@ -46,9 +46,9 @@ export default function Home() {
 
   const [agentProviders, setAgentProviders] = useState<Record<string, string>>({
     intent: "gemini",
-    proposer: "groq",
+    proposer: "ollama",
     critic: "gemini",
-    refiner: "groq",
+    refiner: "ollama",
     judge: "gemini",
   });
 
