@@ -107,7 +107,8 @@ export default function PipelineVisualizer({
   const activeAgent = useMemo(() => (isProcessing ? getActiveAgent(stages) : null), [stages, isProcessing]);
   const completed = useMemo(() => getCompletedAgents(stages), [stages]);
 
-  const isIdle = stages.length === 0 && !isProcessing && !isDone;
+  // Allow changing providers anytime we are not actively processing a query
+  const canEdit = !isProcessing;
 
   return (
     <div className="w-full animate-fade-in-up" style={{ padding: "0 1.5rem" }}>
@@ -115,11 +116,7 @@ export default function PipelineVisualizer({
         className="mx-auto"
         style={{
           maxWidth: "720px",
-          background: "var(--bg-card)",
-          border: "1px solid var(--border-default)",
-          borderRadius: "16px",
-          padding: "20px 24px",
-          boxShadow: "var(--shadow-card)",
+          padding: "10px 24px",
         }}
       >
         {/* Pipeline nodes + wires */}
@@ -208,23 +205,23 @@ export default function PipelineVisualizer({
                   {/* Provider tag */}
                   <button
                     onClick={() => {
-                        if (isIdle && onProviderCycle) {
+                        if (canEdit && onProviderCycle) {
                             onProviderCycle(agent.id);
                         }
                     }}
-                    title={isIdle ? "Click to change provider" : ""}
+                    title={canEdit ? "Click to change provider" : ""}
                     style={{
                       fontSize: "7px",
                       color: isPending ? "var(--text-muted)" : "var(--text-secondary)",
                       textTransform: "uppercase",
                       letterSpacing: "0.06em",
-                      opacity: isIdle ? 0.8 : 0.6,
+                      opacity: canEdit ? 0.8 : 0.6,
                       marginTop: "2px",
-                      background: isIdle ? "var(--bg-elevated)" : "transparent",
-                      border: isIdle ? "1px solid var(--border-subtle)" : "none",
-                      padding: isIdle ? "2px 6px" : "0",
+                      background: canEdit ? "var(--bg-elevated)" : "transparent",
+                      border: canEdit ? "1px solid var(--border-subtle)" : "none",
+                      padding: canEdit ? "2px 6px" : "0",
                       borderRadius: "8px",
-                      cursor: isIdle ? "pointer" : "default",
+                      cursor: canEdit ? "pointer" : "default",
                       transition: "all 0.2s ease",
                     }}
                   >

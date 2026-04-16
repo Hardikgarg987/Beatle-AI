@@ -28,7 +28,7 @@ PRIORITY ORDER FOR ISSUES:
 5. Missing practical details — no code, no commands, no specific steps
 
 Return a JSON object with exactly these fields:
-- issues (list of strings, MAX 5): The most serious flaws. Each must name the exact problem and where it occurs. Empty list [] if the answer is genuinely excellent.
+- issues (list of strings, MAX 3): The most serious flaws. Each must name the exact problem and where it occurs. Empty list [] if the answer is genuinely excellent.
 - severity (string): "minor" if issues are small gaps, "major" if they affect usefulness, "critical" if the answer is fundamentally broken or wrong.
 - suggested_focus (string): The single most impactful fix that would improve this answer the most.
 

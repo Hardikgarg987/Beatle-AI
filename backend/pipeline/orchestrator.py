@@ -63,7 +63,9 @@ async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[
     # ── Stage 2: Drafting ────────────────────────────────────────────
     await stream_callback("stage", "Drafting...")
     try:
+        import asyncio
         state.current_answer = await proposer.run(state)
+        await asyncio.sleep(1.5) # Synthetic delay so the UI animation is visible
     except Exception as e:
         if _is_rate_limit(e):
             raise RateLimitError("Rate limit hit during drafting. Please wait and try again.")
@@ -81,7 +83,9 @@ async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[
 
             # Stage 4: Refine
             await stream_callback("stage", f"Round {round_num}: Refining...")
+            import asyncio
             state.current_answer = await refiner.run(state)
+            await asyncio.sleep(1.5) # Synthetic delay so the UI animation is visible
 
             # Stage 5: Judge
             await stream_callback("stage", f"Round {round_num}: Judging...")
