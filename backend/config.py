@@ -50,29 +50,29 @@ class AgentConfig:
 
 AGENTS: Dict[str, AgentConfig] = {
     "intent_extractor": AgentConfig(
-        model="gemini-3-flash-preview",
+        model="gemini-1.5-flash",
         provider="gemini",
         env_var="GEMINI_KEY_1",
     ),
     "proposer": AgentConfig(
-        model="gpt-oss:20b-cloud",
-        provider="ollama",
-        env_var="OLLAMA_KEY_1",
+        model="llama-3.3-70b-versatile",
+        provider="groq",
+        env_var="GROQ_KEY_1",
     ),
     "critic": AgentConfig(
-        model="llama-3.3-70b-versatile",
-        provider="groq",
-        env_var="GROQ_KEY_1",
+        model="gemini-1.5-pro",
+        provider="gemini",
+        env_var="GEMINI_KEY_1",
     ),
     "refiner": AgentConfig(
-        model="gpt-oss:20b-cloud",
-        provider="ollama",
-        env_var="OLLAMA_KEY_1",
-    ),
-    "judge": AgentConfig(
         model="llama-3.3-70b-versatile",
         provider="groq",
         env_var="GROQ_KEY_1",
+    ),
+    "judge": AgentConfig(
+        model="gemini-1.5-pro",
+        provider="gemini",
+        env_var="GEMINI_KEY_1",
     ),
 }
 

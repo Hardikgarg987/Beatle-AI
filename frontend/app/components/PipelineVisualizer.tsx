@@ -9,13 +9,12 @@ interface PipelineVisualizerProps {
   isDone: boolean;
 }
 
-/* ── Agent definitions in pipeline order ────────────────────────── */
 const AGENTS = [
   { id: "intent",   label: "Intent",   provider: "gemini", fullName: "Intent Extractor" },
-  { id: "proposer",  label: "Proposer",  provider: "ollama", fullName: "Proposer" },
-  { id: "critic",    label: "Critic",    provider: "groq",   fullName: "Critic" },
-  { id: "refiner",   label: "Refiner",   provider: "ollama", fullName: "Refiner" },
-  { id: "judge",     label: "Judge",     provider: "groq",   fullName: "Judge" },
+  { id: "proposer",  label: "Proposer",  provider: "groq", fullName: "Proposer" },
+  { id: "critic",    label: "Critic",    provider: "gemini",   fullName: "Critic" },
+  { id: "refiner",   label: "Refiner",   provider: "groq", fullName: "Refiner" },
+  { id: "judge",     label: "Judge",     provider: "gemini",   fullName: "Judge" },
 ];
 
 /* ── Map SSE stage text → agent id ──────────────────────────────── */
