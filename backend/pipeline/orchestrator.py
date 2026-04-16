@@ -56,25 +56,30 @@ async def run_pipeline(user_prompt: str, stream_callback) -> PipelineState:
         passed=False,
     )
 
+    # ── Stage 2: Drafting ────────────────────────────────────────────
+    await stream_callback("stage", "Drafting...")
+    try:
+        state.current_answer = await proposer.run(state)
+    except Exception as e:
+        if _is_rate_limit(e):
+            raise RateLimitError("Rate limit hit during drafting. Please wait and try again.")
+        raise
+
     # ── Debate loop (max MAX_ROUNDS rounds) ──────────────────────────
     for round_num in range(1, MAX_ROUNDS + 1):
         state.round = round_num
 
         try:
-            # Stage 2: Propose (round 1) or Refine (rounds 2+)
-            if round_num == 1:
-                await stream_callback("stage", f"Round {round_num}: Drafting...")
-                state.current_answer = await proposer.run(state)
-            else:
-                await stream_callback("stage", f"Round {round_num}: Refining...")
-                state.current_answer = await refiner.run(state)
-
             # Stage 3: Critique
             await stream_callback("stage", f"Round {round_num}: Critiquing...")
             critique_result = await critic.run(state)
             state.issues = critique_result.issues
 
-            # Stage 4: Judge
+            # Stage 4: Refine
+            await stream_callback("stage", f"Round {round_num}: Refining...")
+            state.current_answer = await refiner.run(state)
+
+            # Stage 5: Judge
             await stream_callback("stage", f"Round {round_num}: Judging...")
             verdict = await judge.run(state)
             state.previous_score = state.score
