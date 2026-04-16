@@ -48,4 +48,4 @@ LOCKED CONSTRAINTS (never violate):
 RUBRIC CRITERIA:
 {chr(10).join(f'- {c}' for c in state.rubric_criteria)}"""
 
-    return await generate("refiner", prompt)
+    return await generate("refiner", prompt, provider_override=state.agent_providers.get("refiner"))

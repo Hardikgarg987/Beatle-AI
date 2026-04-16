@@ -16,30 +16,47 @@ import httpx
 from google import genai
 from groq import Groq
 from dotenv import load_dotenv
-from config import AGENTS, OLLAMA_BASE_URL
+from config import AGENTS, OLLAMA_BASE_URL, DEFAULT_MODELS_PER_PROVIDER
 
 load_dotenv()
 
 
-async def generate(agent_name: str, prompt: str) -> str:
+async def generate(agent_name: str, prompt: str, provider_override: str = None) -> str:
     """
     Send a prompt to whichever LLM is configured for this agent.
-    Returns the generated text as a string.
-
-    The provider, model, and API key are all read from config.AGENTS[agent_name].
+    If provider_override is given, it looks up the model from DEFAULT_MODELS_PER_PROVIDER.
     """
     cfg = AGENTS[agent_name]
-    provider = cfg.provider.lower()
+    
+    # Process override or use config default
+    if provider_override:
+        provider = provider_override.lower()
+        model = DEFAULT_MODELS_PER_PROVIDER.get(provider)
+        if not model:
+            raise ValueError(f"No default model mapped for provider: {provider}")
+        # Map env var based on overriden provider
+        if provider == "gemini":
+            env_var = "GEMINI_KEY_1"
+        elif provider == "groq":
+            env_var = "GROQ_KEY_1"
+        elif provider == "ollama":
+            env_var = "OLLAMA_KEY_1"
+        else:
+            env_var = cfg.env_var
+    else:
+        provider = cfg.provider.lower()
+        model = cfg.model
+        env_var = cfg.env_var
 
     if provider == "gemini":
-        return await _call_gemini(cfg.model, cfg.env_var, prompt)
+        return await _call_gemini(model, env_var, prompt)
     elif provider == "groq":
-        return await _call_groq(cfg.model, cfg.env_var, prompt)
+        return await _call_groq(model, env_var, prompt)
     elif provider == "ollama":
-        return await _call_ollama(cfg.model, cfg.env_var, prompt)
+        return await _call_ollama(model, env_var, prompt)
     else:
         raise ValueError(
-            f"Unknown provider '{cfg.provider}' for agent '{agent_name}'. "
+            f"Unknown provider '{provider}' for agent '{agent_name}'. "
             f"Supported providers: gemini, groq, ollama"
         )
 

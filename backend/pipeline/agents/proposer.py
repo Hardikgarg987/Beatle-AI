@@ -38,4 +38,4 @@ HARD CONSTRAINTS (violating any of these = automatic failure):
 {chr(10).join(f'- {c}' for c in state.locked_constraints) if state.locked_constraints else '- None'}
 DIFFICULTY: {state.difficulty}"""
 
-    return await generate("proposer", prompt)
+    return await generate("proposer", prompt, provider_override=state.agent_providers.get("proposer"))

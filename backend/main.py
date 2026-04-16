@@ -44,6 +44,7 @@ active_streams: dict[str, asyncio.Queue] = {}
 # ── Request / Response Models ────────────────────────────────────────
 class RunRequest(BaseModel):
     prompt: str
+    agent_providers: dict[str, str] = {}
 
 
 class RunResponse(BaseModel):
@@ -74,7 +75,7 @@ async def api_run(req: RunRequest):
     from pipeline.utils.api_clients import generate
 
     try:
-        direct_answer = await generate("proposer", req.prompt)
+        direct_answer = await generate("proposer", req.prompt, provider_override=req.agent_providers.get("proposer"))
     except Exception as e:
         # Clean up the queue since we failed before starting the pipeline
         active_streams.pop(session_id, None)
@@ -107,17 +108,17 @@ async def api_run(req: RunRequest):
             payload = str(data)
         await queue.put({"event": event_type, "data": payload})
 
-    asyncio.create_task(_run_pipeline_task(session_id, req.prompt, stream_callback))
+    asyncio.create_task(_run_pipeline_task(session_id, req.prompt, req.agent_providers, stream_callback))
 
     return RunResponse(session_id=session_id, direct_answer=direct_answer)
 
 
-async def _run_pipeline_task(session_id: str, prompt: str, stream_callback):
+async def _run_pipeline_task(session_id: str, prompt: str, agent_providers: dict[str, str], stream_callback):
     """Background task: runs the full debate pipeline and streams events."""
     from pipeline.orchestrator import RateLimitError
 
     try:
-        final_state = await run_pipeline(prompt, stream_callback)
+        final_state = await run_pipeline(prompt, stream_callback, agent_providers=agent_providers)
 
         # Persist final results to Supabase
         try:

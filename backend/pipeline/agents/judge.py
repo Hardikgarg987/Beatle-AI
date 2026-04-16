@@ -60,7 +60,7 @@ ANSWER TO JUDGE:
 Previous score: {state.previous_score}
 Current round: {state.round}"""
 
-    raw_text = await generate("judge", prompt)
+    raw_text = await generate("judge", prompt, provider_override=state.agent_providers.get("judge"))
 
     if raw_text.startswith("```"):
         lines = raw_text.split("\n")

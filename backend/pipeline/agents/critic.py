@@ -48,7 +48,7 @@ RUBRIC CRITERIA (check each one):
 THE ANSWER TO CRITIQUE:
 {state.current_answer}"""
 
-    raw_text = await generate("critic", prompt)
+    raw_text = await generate("critic", prompt, provider_override=state.agent_providers.get("critic"))
 
     if raw_text.startswith("```"):
         lines = raw_text.split("\n")

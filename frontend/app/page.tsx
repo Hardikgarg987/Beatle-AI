@@ -21,6 +21,22 @@ export default function Home() {
   const [totalIssuesResolved, setTotalIssuesResolved] = useState(0);
   const [errorMessage, setErrorMessage] = useState("");
 
+  const [agentProviders, setAgentProviders] = useState<Record<string, string>>({
+    intent: "gemini",
+    proposer: "groq",
+    critic: "gemini",
+    refiner: "groq",
+    judge: "gemini",
+  });
+
+  const handleProviderCycle = useCallback((agentId: string) => {
+    setAgentProviders((prev) => {
+      const current = prev[agentId] || "ollama";
+      const next = current === "gemini" ? "groq" : current === "groq" ? "ollama" : "gemini";
+      return { ...prev, [agentId]: next };
+    });
+  }, []);
+
   const handleSubmit = useCallback(async (prompt: string) => {
     setIsLoading(true);
     setIsProcessing(true);
@@ -34,7 +50,7 @@ export default function Home() {
       const runRes = await fetch("/api/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt, agent_providers: agentProviders }),
       });
 
       if (!runRes.ok) {
@@ -228,15 +244,15 @@ export default function Home() {
       )}
 
       {/* ── Pipeline Visualizer ──────────────────────────────────────── */}
-      {hasResults && (
-        <div className="py-3">
-          <PipelineVisualizer
-            stages={stages}
-            isProcessing={isProcessing}
-            isDone={!!result}
-          />
-        </div>
-      )}
+      <div className="py-3">
+        <PipelineVisualizer
+          stages={stages}
+          isProcessing={isProcessing}
+          isDone={!!result}
+          agentProviders={agentProviders}
+          onProviderCycle={handleProviderCycle}
+        />
+      </div>
 
       {/* ── Response Panels ─────────────────────────────────────────── */}
       {hasResults && (

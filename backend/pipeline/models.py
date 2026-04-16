@@ -56,3 +56,4 @@ class PipelineState(BaseModel):
     previous_score: float = 0.0
     passed: bool = False
     rounds_history: List[RoundRecord] = Field(default_factory=list)
+    agent_providers: dict[str, str] = Field(default_factory=dict)

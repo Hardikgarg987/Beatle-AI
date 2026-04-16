@@ -50,7 +50,7 @@ class AgentConfig:
 
 AGENTS: Dict[str, AgentConfig] = {
     "intent_extractor": AgentConfig(
-        model="gemini-1.5-flash",
+        model="gemini-3-flash-preview",
         provider="gemini",
         env_var="GEMINI_KEY_1",
     ),
@@ -60,7 +60,7 @@ AGENTS: Dict[str, AgentConfig] = {
         env_var="GROQ_KEY_1",
     ),
     "critic": AgentConfig(
-        model="gemini-1.5-pro",
+        model="gemini-3-flash-preview",
         provider="gemini",
         env_var="GEMINI_KEY_1",
     ),
@@ -70,12 +70,20 @@ AGENTS: Dict[str, AgentConfig] = {
         env_var="GROQ_KEY_1",
     ),
     "judge": AgentConfig(
-        model="gemini-1.5-pro",
+        model="gemini-3-flash-preview",
         provider="gemini",
         env_var="GEMINI_KEY_1",
     ),
 }
 
+# ── Dynamic Provider Override ────────────────────────────────────────
+# Automatically selects this model if the user forces a specific provider
+# via the dynamic pipeline UI.
+DEFAULT_MODELS_PER_PROVIDER = {
+    "gemini": "gemini-3-flash-preview",
+    "groq": "llama-3.3-70b-versatile",
+    "ollama": "gpt-oss:120b-cloud",
+}
 
 # ── Ollama Cloud Settings ────────────────────────────────────────────
 # Ollama Cloud API base URL (NOT the local server).

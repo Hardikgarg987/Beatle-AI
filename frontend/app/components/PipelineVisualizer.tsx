@@ -7,6 +7,8 @@ interface PipelineVisualizerProps {
   stages: StageInfo[];
   isProcessing: boolean;
   isDone: boolean;
+  agentProviders: Record<string, string>;
+  onProviderCycle?: (agentId: string) => void;
 }
 
 const AGENTS = [
@@ -99,11 +101,13 @@ export default function PipelineVisualizer({
   stages,
   isProcessing,
   isDone,
+  agentProviders,
+  onProviderCycle,
 }: PipelineVisualizerProps) {
   const activeAgent = useMemo(() => (isProcessing ? getActiveAgent(stages) : null), [stages, isProcessing]);
   const completed = useMemo(() => getCompletedAgents(stages), [stages]);
 
-  if (stages.length === 0 && !isProcessing && !isDone) return null;
+  const isIdle = stages.length === 0 && !isProcessing && !isDone;
 
   return (
     <div className="w-full animate-fade-in-up" style={{ padding: "0 1.5rem" }}>
@@ -124,12 +128,19 @@ export default function PipelineVisualizer({
             const isActive = activeAgent === agent.id;
             const isCompleted = completed.has(agent.id) || isDone;
             const isPending = !isActive && !isCompleted;
+            
+            const currentProvider = agentProviders[agent.id] || "ollama";
 
             // Color per provider
             const providerColor =
-              agent.provider === "gemini" ? "#4285F4"
-                : agent.provider === "groq" ? "#F55036"
+              currentProvider === "gemini" ? "#4285F4"
+                : currentProvider === "groq" ? "#F55036"
                 : "#ffffff";
+            
+            const providerRgb =
+              currentProvider === "gemini" ? "66,133,244"
+                : currentProvider === "groq" ? "245,80,54"
+                : "139,92,246";
 
             return (
               <div key={agent.id} className="flex items-center" style={{ flex: i < AGENTS.length - 1 ? 1 : "none" }}>
@@ -145,7 +156,7 @@ export default function PipelineVisualizer({
                       alignItems: "center",
                       justifyContent: "center",
                       background: isActive
-                        ? `rgba(${agent.provider === "gemini" ? "66,133,244" : agent.provider === "groq" ? "245,80,54" : "139,92,246"}, 0.12)`
+                        ? `rgba(${providerRgb}, 0.12)`
                         : isCompleted
                         ? "var(--green-subtle)"
                         : "var(--bg-elevated)",
@@ -157,7 +168,7 @@ export default function PipelineVisualizer({
                           : "var(--border-default)"
                       }`,
                       boxShadow: isActive
-                        ? `0 0 20px rgba(${agent.provider === "gemini" ? "66,133,244" : agent.provider === "groq" ? "245,80,54" : "139,92,246"}, 0.35), 0 0 40px rgba(${agent.provider === "gemini" ? "66,133,244" : agent.provider === "groq" ? "245,80,54" : "139,92,246"}, 0.15)`
+                        ? `0 0 20px rgba(${providerRgb}, 0.35), 0 0 40px rgba(${providerRgb}, 0.15)`
                         : isCompleted
                         ? "0 0 12px rgba(34, 197, 94, 0.15)"
                         : "none",
@@ -170,7 +181,7 @@ export default function PipelineVisualizer({
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
                     ) : (
-                      <ProviderIcon provider={agent.provider} glow={isActive} />
+                      <ProviderIcon provider={currentProvider} glow={isActive} />
                     )}
                   </div>
 
@@ -195,18 +206,30 @@ export default function PipelineVisualizer({
                   </span>
 
                   {/* Provider tag */}
-                  <span
+                  <button
+                    onClick={() => {
+                        if (isIdle && onProviderCycle) {
+                            onProviderCycle(agent.id);
+                        }
+                    }}
+                    title={isIdle ? "Click to change provider" : ""}
                     style={{
                       fontSize: "7px",
                       color: isPending ? "var(--text-muted)" : "var(--text-secondary)",
                       textTransform: "uppercase",
                       letterSpacing: "0.06em",
-                      opacity: 0.6,
-                      marginTop: "1px",
+                      opacity: isIdle ? 0.8 : 0.6,
+                      marginTop: "2px",
+                      background: isIdle ? "var(--bg-elevated)" : "transparent",
+                      border: isIdle ? "1px solid var(--border-subtle)" : "none",
+                      padding: isIdle ? "2px 6px" : "0",
+                      borderRadius: "8px",
+                      cursor: isIdle ? "pointer" : "default",
+                      transition: "all 0.2s ease",
                     }}
                   >
-                    {agent.provider}
-                  </span>
+                    {currentProvider}
+                  </button>
                 </div>
 
                 {/* Wire connecting to next node */}

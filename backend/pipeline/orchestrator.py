@@ -21,7 +21,7 @@ def _is_rate_limit(exc: Exception) -> bool:
     return any(kw in msg for kw in ["429", "resource_exhausted", "quota", "rate limit", "rate_limit"])
 
 
-async def run_pipeline(user_prompt: str, stream_callback) -> PipelineState:
+async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[str, str] = None) -> PipelineState:
     """
     Execute the full debate pipeline.
 
@@ -36,7 +36,10 @@ async def run_pipeline(user_prompt: str, stream_callback) -> PipelineState:
     # ── Stage 1: Extract intent ──────────────────────────────────────
     await stream_callback("stage", "Extracting intent...")
     try:
-        intent = await intent_extractor.run(user_prompt)
+        intent = await intent_extractor.run(
+            user_prompt,
+            provider_override=agent_providers.get("intent_extractor", agent_providers.get("intent")) if agent_providers else None
+        )
     except Exception as e:
         if _is_rate_limit(e):
             raise RateLimitError("Rate limit hit during intent extraction. Please wait and try again.")
@@ -54,6 +57,7 @@ async def run_pipeline(user_prompt: str, stream_callback) -> PipelineState:
         score=0.0,
         previous_score=0.0,
         passed=False,
+        agent_providers=agent_providers or {},
     )
 
     # ── Stage 2: Drafting ────────────────────────────────────────────

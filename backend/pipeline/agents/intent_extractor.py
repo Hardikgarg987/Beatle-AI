@@ -59,14 +59,14 @@ Return a JSON object with exactly these fields:
 Return ONLY valid JSON. No markdown fences. No explanation."""
 
 
-async def run(user_prompt: str) -> IntentModel:
+async def run(user_prompt: str, provider_override: str = None) -> IntentModel:
     """Extract intent and build a hyper-specific evaluation rubric."""
     prompt = f"""{SYSTEM_PROMPT}
 
 USER'S PROMPT TO ANALYZE:
 {user_prompt}"""
 
-    raw_text = await generate("intent_extractor", prompt)
+    raw_text = await generate("intent_extractor", prompt, provider_override=provider_override)
 
     if raw_text.startswith("```"):
         lines = raw_text.split("\n")
