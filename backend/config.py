@@ -80,7 +80,7 @@ AGENTS: Dict[str, AgentConfig] = {
 # Automatically selects this model if the user forces a specific provider
 # via the dynamic pipeline UI.
 DEFAULT_MODELS_PER_PROVIDER = {
-    "gemini": "gemini-3-flash-preview",
+    "gemini": "gemini-3.1-flash-lite-preview",
     "groq": "llama-3.3-70b-versatile",
     "ollama": "gpt-oss:20b-cloud",
 }
