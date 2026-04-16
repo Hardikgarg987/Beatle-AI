@@ -13,25 +13,25 @@ from typing import List, Literal
 
 class IntentModel(BaseModel):
     """Output of the Intent Extractor agent."""
-    task_type: str
-    rubric_criteria: List[str] = Field(max_length=5)
-    locked_constraints: List[str]
-    difficulty: Literal["easy", "medium", "hard"]
+    task_type: str = "general_response"
+    rubric_criteria: List[str] = Field(default_factory=lambda: ["Address the prompt comprehensively"], max_length=5)
+    locked_constraints: List[str] = Field(default_factory=list)
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
 
 
 class CritiqueModel(BaseModel):
     """Output of the Critic agent."""
-    issues: List[str] = Field(max_length=3)
-    severity: Literal["minor", "major", "critical"]
-    suggested_focus: str
+    issues: List[str] = Field(default_factory=list, max_length=3)
+    severity: Literal["minor", "major", "critical"] = "major"
+    suggested_focus: str = "Fix the identified issues and improve accuracy."
 
 
 class JudgeModel(BaseModel):
     """Output of the Judge agent."""
-    score: float           # 0.0 to 1.0
-    passed: bool           # True if score >= dynamic threshold
-    remaining_issues: List[str]
-    round_improvement: float  # delta from previous score
+    score: float = 0.0           # 0.0 to 1.0
+    passed: bool = False         # True if score >= dynamic threshold
+    remaining_issues: List[str] = Field(default_factory=list)
+    round_improvement: float = 0.0  # delta from previous score
 
 
 class RoundRecord(BaseModel):
