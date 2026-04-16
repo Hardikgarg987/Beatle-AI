@@ -5,7 +5,7 @@ Brutally identifies the most serious flaws in the draft.
 
 import json
 from pipeline.models import PipelineState, CritiqueModel
-from pipeline.utils.api_clients import generate
+from pipeline.utils.api_clients import generate_stream
 
 
 SYSTEM_PROMPT = """You are a brutal, expert critic. Your ONLY job is to find the most serious flaws in this answer. You are not here to be nice. You are here to make the answer better by identifying exactly what is wrong.
@@ -35,7 +35,7 @@ Return a JSON object with exactly these fields:
 Return ONLY valid JSON. No markdown fences. No explanation."""
 
 
-async def run(state: PipelineState) -> CritiqueModel:
+async def run(state: PipelineState, chunk_callback = None) -> CritiqueModel:
     """Critique the current answer against the rubric."""
     prompt = f"""{SYSTEM_PROMPT}
 
@@ -48,7 +48,11 @@ RUBRIC CRITERIA (check each one):
 THE ANSWER TO CRITIQUE:
 {state.current_answer}"""
 
-    raw_text = await generate("critic", prompt, provider_override=state.agent_providers.get("critic"))
+    raw_text = ""
+    async for chunk in generate_stream("critic", prompt, provider_override=state.agent_providers.get("critic")):
+        raw_text += chunk
+        if chunk_callback:
+            await chunk_callback("critic", chunk)
 
     if raw_text.startswith("```"):
         lines = raw_text.split("\n")

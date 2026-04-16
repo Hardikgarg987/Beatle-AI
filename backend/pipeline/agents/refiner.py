@@ -4,7 +4,7 @@ Surgically fixes identified flaws without damaging existing good content.
 """
 
 from pipeline.models import PipelineState
-from pipeline.utils.api_clients import generate
+from pipeline.utils.api_clients import generate_stream
 
 
 SYSTEM_PROMPT = """You are rewriting this answer to fix specific identified problems. You are a surgeon — precise cuts, zero collateral damage.
@@ -29,7 +29,7 @@ Your changes should be INVISIBLE except for the fixed parts. A reader comparing 
 Return ONLY the revised answer. No "Here's the revised version" preamble. No changelog. No commentary."""
 
 
-async def run(state: PipelineState) -> str:
+async def run(state: PipelineState, chunk_callback = None) -> str:
     """Fix specific issues in the current answer."""
     prompt = f"""{SYSTEM_PROMPT}
 
@@ -48,4 +48,10 @@ LOCKED CONSTRAINTS (never violate):
 RUBRIC CRITERIA:
 {chr(10).join(f'- {c}' for c in state.rubric_criteria)}"""
 
-    return await generate("refiner", prompt, provider_override=state.agent_providers.get("refiner"))
+    raw_text = ""
+    async for chunk in generate_stream("refiner", prompt, provider_override=state.agent_providers.get("refiner")):
+        raw_text += chunk
+        if chunk_callback:
+            await chunk_callback("refiner", chunk)
+
+    return raw_text

@@ -4,7 +4,7 @@ Generates an exhaustive, expert-level first draft.
 """
 
 from pipeline.models import PipelineState
-from pipeline.utils.api_clients import generate
+from pipeline.utils.api_clients import generate_stream
 
 
 SYSTEM_PROMPT = """You are a senior technical architect and domain expert. You are writing the DEFINITIVE answer to this question — the kind of answer that would get mass-upvoted on Stack Overflow or published as a technical blog post.
@@ -24,7 +24,7 @@ MANDATORY REQUIREMENTS:
 Return ONLY the answer. No "Sure, here's..." preamble. No "I hope this helps" closing. Jump straight into the content."""
 
 
-async def run(state: PipelineState) -> str:
+async def run(state: PipelineState, chunk_callback = None) -> str:
     """Generate the initial draft answer."""
     prompt = f"""{SYSTEM_PROMPT}
 
@@ -38,4 +38,10 @@ HARD CONSTRAINTS (violating any of these = automatic failure):
 {chr(10).join(f'- {c}' for c in state.locked_constraints) if state.locked_constraints else '- None'}
 DIFFICULTY: {state.difficulty}"""
 
-    return await generate("proposer", prompt, provider_override=state.agent_providers.get("proposer"))
+    raw_text = ""
+    async for chunk in generate_stream("proposer", prompt, provider_override=state.agent_providers.get("proposer")):
+        raw_text += chunk
+        if chunk_callback:
+            await chunk_callback("proposer", chunk)
+
+    return raw_text

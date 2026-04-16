@@ -46,7 +46,11 @@ export default function DirectPanel({
 
       {/* Content */}
       <div className="flex-1 overflow-auto px-5 py-5">
-        {isLoading ? (
+        {answer ? (
+          <div className="markdown-body animate-fade-in">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{answer}</ReactMarkdown>
+          </div>
+        ) : isLoading ? (
           <div className="space-y-3">
             {[...Array(5)].map((_, i) => (
               <div
@@ -58,10 +62,6 @@ export default function DirectPanel({
                 }}
               />
             ))}
-          </div>
-        ) : answer ? (
-          <div className="markdown-body animate-fade-in">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{answer}</ReactMarkdown>
           </div>
         ) : (
           <div

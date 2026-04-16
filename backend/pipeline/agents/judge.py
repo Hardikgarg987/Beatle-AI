@@ -5,7 +5,7 @@ Harsh, calibrated scoring with explicit pass/fail criteria.
 
 import json
 from pipeline.models import PipelineState, JudgeModel
-from pipeline.utils.api_clients import generate
+from pipeline.utils.api_clients import generate_stream
 from config import PASS_THRESHOLD
 
 
@@ -41,7 +41,7 @@ Return a JSON object:
 Return ONLY valid JSON. No markdown. No explanation."""
 
 
-async def run(state: PipelineState) -> JudgeModel:
+async def run(state: PipelineState, chunk_callback = None) -> JudgeModel:
     """Score the current answer harshly and fairly."""
     prompt = f"""{SYSTEM_PROMPT.replace("{pass_threshold}", str(PASS_THRESHOLD))}
 
@@ -60,7 +60,11 @@ ANSWER TO JUDGE:
 Previous score: {state.previous_score}
 Current round: {state.round}"""
 
-    raw_text = await generate("judge", prompt, provider_override=state.agent_providers.get("judge"))
+    raw_text = ""
+    async for chunk in generate_stream("judge", prompt, provider_override=state.agent_providers.get("judge")):
+        raw_text += chunk
+        if chunk_callback:
+            await chunk_callback("judge", chunk)
 
     if raw_text.startswith("```"):
         lines = raw_text.split("\n")

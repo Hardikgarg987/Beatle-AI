@@ -49,7 +49,6 @@ class RunRequest(BaseModel):
 
 class RunResponse(BaseModel):
     session_id: str
-    direct_answer: str
 
 
 class FeedbackRequest(BaseModel):
@@ -71,33 +70,7 @@ async def api_run(req: RunRequest):
     queue: asyncio.Queue = asyncio.Queue()
     active_streams[session_id] = queue
 
-    # Generate direct answer (single-model, no loop) ─────────────────
-    from pipeline.utils.api_clients import generate
-
-    try:
-        direct_answer = await generate("proposer", req.prompt, provider_override=req.agent_providers.get("proposer"))
-    except Exception as e:
-        # Clean up the queue since we failed before starting the pipeline
-        active_streams.pop(session_id, None)
-        error_msg = str(e)
-        if "quota" in error_msg.lower() or "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
-            raise HTTPException(
-                status_code=503,
-                detail="API quota exhausted. Please check your API key billing/plan or wait and retry."
-            )
-        raise HTTPException(status_code=503, detail=f"LLM API error: {error_msg}")
-
-    # Save session to Supabase ────────────────────────────────────────
-    try:
-        supabase.table("sessions").insert({
-            "id": session_id,
-            "user_prompt": req.prompt,
-            "direct_answer": direct_answer,
-        }).execute()
-    except Exception:
-        pass  # DB optional for local dev
-
-    # Kick off the pipeline in the background ─────────────────────────
+    # Kick off the combined direct generation + pipeline in background ─────────────────────────
     async def stream_callback(event_type: str, data):
         """Push events into the SSE queue."""
         if isinstance(data, PipelineState):
@@ -110,14 +83,37 @@ async def api_run(req: RunRequest):
 
     asyncio.create_task(_run_pipeline_task(session_id, req.prompt, req.agent_providers, stream_callback))
 
-    return RunResponse(session_id=session_id, direct_answer=direct_answer)
+    return RunResponse(session_id=session_id)
 
 
 async def _run_pipeline_task(session_id: str, prompt: str, agent_providers: dict[str, str], stream_callback):
     """Background task: runs the full debate pipeline and streams events."""
-    from pipeline.orchestrator import RateLimitError
+    from pipeline.orchestrator import RateLimitError, run_pipeline
+    from pipeline.utils.api_clients import generate_stream
+    from db.supabase_client import supabase
 
     try:
+        # 1. Generate Direct Answer first and stream it
+        direct_answer = ""
+        try:
+            async for chunk in generate_stream("proposer", prompt, provider_override=agent_providers.get("proposer")):
+                direct_answer += chunk
+                await stream_callback("direct_chunk", {"text": chunk})
+        except Exception as e:
+            if "quota" in str(e).lower() or "429" in str(e):
+                raise RateLimitError("Rate limit hit generating direct answer.")
+            raise
+
+        try:
+            supabase.table("sessions").insert({
+                "id": session_id,
+                "user_prompt": prompt,
+                "direct_answer": direct_answer,
+            }).execute()
+        except Exception:
+            pass
+
+        # 2. Run the debate pipeline
         final_state = await run_pipeline(prompt, stream_callback, agent_providers=agent_providers)
 
         # Persist final results to Supabase

@@ -10,6 +10,7 @@ import RefinedPanel, {
 } from "./components/RefinedPanel";
 import LogsPanel from "./components/LogsPanel";
 import PipelineVisualizer from "./components/PipelineVisualizer";
+import ActiveStreamTerminal from "./components/ActiveStreamTerminal";
 
 export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
@@ -20,6 +21,10 @@ export default function Home() {
   const [result, setResult] = useState<PipelineResult | null>(null);
   const [totalIssuesResolved, setTotalIssuesResolved] = useState(0);
   const [errorMessage, setErrorMessage] = useState("");
+  
+  const [activeStreamText, setActiveStreamText] = useState("");
+  const [streamingDirect, setStreamingDirect] = useState("");
+  const [streamingRefined, setStreamingRefined] = useState("");
 
   const [agentProviders, setAgentProviders] = useState<Record<string, string>>({
     intent: "gemini",
@@ -45,6 +50,9 @@ export default function Home() {
     setStages([]);
     setTotalIssuesResolved(0);
     setErrorMessage("");
+    setActiveStreamText("");
+    setStreamingDirect("");
+    setStreamingRefined("");
 
     try {
       const runRes = await fetch("/api/run", {
@@ -72,19 +80,37 @@ export default function Home() {
 
       const runData = await runRes.json();
       setSessionId(runData.session_id);
-      setDirectAnswer(runData.direct_answer);
       setIsLoading(false);
 
       const evtSource = new EventSource(`/api/stream?sessionId=${runData.session_id}`);
       let issueCount = 0;
 
       evtSource.addEventListener("stage", (e) => {
+        setActiveStreamText(""); // Clear terminal block for next agent
         setStages((prev) => {
           const updated = prev.map((s) =>
             s.status === "active" ? { ...s, status: "done" as const } : s
           );
           return [...updated, { name: e.data, status: "active" as const }];
         });
+      });
+
+      evtSource.addEventListener("chunk", (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          setActiveStreamText((prev) => prev + data.text);
+          if (data.agent === "refiner") {
+            setStreamingRefined((prev) => prev + data.text);
+          }
+        } catch { /* ignore */ }
+      });
+
+      evtSource.addEventListener("direct_chunk", (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          setStreamingDirect((prev) => prev + data.text);
+          setDirectAnswer((prev) => prev + data.text); // Also sync direct answer so standard panel works
+        } catch { /* ignore */ }
       });
 
       evtSource.addEventListener("round", (e) => {
@@ -252,6 +278,12 @@ export default function Home() {
           agentProviders={agentProviders}
           onProviderCycle={handleProviderCycle}
         />
+        {isProcessing && (
+          <ActiveStreamTerminal 
+            activeAgentId={stages.find((s) => s.status === "active")?.name || null}
+            streamText={activeStreamText}
+          />
+        )}
       </div>
 
       {/* ── Response Panels ─────────────────────────────────────────── */}
@@ -259,7 +291,7 @@ export default function Home() {
         <section className="flex-1 px-6 pb-6 animate-fade-in-up">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" style={{ minHeight: "480px" }}>
             <DirectPanel
-              answer={directAnswer}
+              answer={directAnswer || streamingDirect}
               sessionId={sessionId}
               isLoading={isLoading}
             />
@@ -269,6 +301,7 @@ export default function Home() {
               sessionId={sessionId}
               isProcessing={isProcessing}
               totalIssuesResolved={totalIssuesResolved}
+              streamingRefined={streamingRefined}
             />
           </div>
 

@@ -82,7 +82,7 @@ AGENTS: Dict[str, AgentConfig] = {
 DEFAULT_MODELS_PER_PROVIDER = {
     "gemini": "gemini-3-flash-preview",
     "groq": "llama-3.3-70b-versatile",
-    "ollama": "gpt-oss:120b-cloud",
+    "ollama": "gpt-oss:20b-cloud",
 }
 
 # ── Ollama Cloud Settings ────────────────────────────────────────────

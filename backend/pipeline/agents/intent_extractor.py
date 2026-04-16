@@ -6,7 +6,7 @@ The rubric quality determines the quality of the entire pipeline.
 
 import json
 from pipeline.models import IntentModel
-from pipeline.utils.api_clients import generate
+from pipeline.utils.api_clients import generate_stream
 
 
 SYSTEM_PROMPT = """You are a ruthlessly precise Intent Extractor. You produce the evaluation rubric that the entire pipeline runs on. If your rubric is vague, every downstream agent fails. If your rubric is specific, every agent knows exactly what to check.
@@ -59,14 +59,18 @@ Return a JSON object with exactly these fields:
 Return ONLY valid JSON. No markdown fences. No explanation."""
 
 
-async def run(user_prompt: str, provider_override: str = None) -> IntentModel:
+async def run(user_prompt: str, provider_override: str = None, chunk_callback = None) -> IntentModel:
     """Extract intent and build a hyper-specific evaluation rubric."""
     prompt = f"""{SYSTEM_PROMPT}
 
 USER'S PROMPT TO ANALYZE:
 {user_prompt}"""
 
-    raw_text = await generate("intent_extractor", prompt, provider_override=provider_override)
+    raw_text = ""
+    async for chunk in generate_stream("intent_extractor", prompt, provider_override=provider_override):
+        raw_text += chunk
+        if chunk_callback:
+            await chunk_callback("intent_extractor", chunk)
 
     if raw_text.startswith("```"):
         lines = raw_text.split("\n")

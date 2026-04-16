@@ -24,6 +24,9 @@ def _is_rate_limit(exc: Exception) -> bool:
 async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[str, str] = None) -> PipelineState:
     """
     Execute the full debate pipeline.
+    """
+    async def chunk_callback(agent: str, chunk: str):
+        await stream_callback("chunk", {"agent": agent, "text": chunk})
 
     Args:
         user_prompt: The raw user prompt.
@@ -38,7 +41,8 @@ async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[
     try:
         intent = await intent_extractor.run(
             user_prompt,
-            provider_override=agent_providers.get("intent_extractor", agent_providers.get("intent")) if agent_providers else None
+            provider_override=agent_providers.get("intent_extractor", agent_providers.get("intent")) if agent_providers else None,
+            chunk_callback=chunk_callback
         )
     except Exception as e:
         if _is_rate_limit(e):
@@ -63,9 +67,7 @@ async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[
     # ── Stage 2: Drafting ────────────────────────────────────────────
     await stream_callback("stage", "Drafting...")
     try:
-        import asyncio
-        state.current_answer = await proposer.run(state)
-        await asyncio.sleep(1.5) # Synthetic delay so the UI animation is visible
+        state.current_answer = await proposer.run(state, chunk_callback=chunk_callback)
     except Exception as e:
         if _is_rate_limit(e):
             raise RateLimitError("Rate limit hit during drafting. Please wait and try again.")
@@ -78,18 +80,16 @@ async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[
         try:
             # Stage 3: Critique
             await stream_callback("stage", f"Round {round_num}: Critiquing...")
-            critique_result = await critic.run(state)
+            critique_result = await critic.run(state, chunk_callback=chunk_callback)
             state.issues = critique_result.issues
 
             # Stage 4: Refine
             await stream_callback("stage", f"Round {round_num}: Refining...")
-            import asyncio
-            state.current_answer = await refiner.run(state)
-            await asyncio.sleep(1.5) # Synthetic delay so the UI animation is visible
+            state.current_answer = await refiner.run(state, chunk_callback=chunk_callback)
 
             # Stage 5: Judge
             await stream_callback("stage", f"Round {round_num}: Judging...")
-            verdict = await judge.run(state)
+            verdict = await judge.run(state, chunk_callback=chunk_callback)
             state.previous_score = state.score
             state.score = verdict.score
             state.passed = verdict.passed
