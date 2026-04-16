@@ -9,6 +9,7 @@ import RefinedPanel, {
   PipelineResult,
 } from "./components/RefinedPanel";
 import LogsPanel from "./components/LogsPanel";
+import PipelineVisualizer from "./components/PipelineVisualizer";
 
 export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
@@ -224,6 +225,17 @@ export default function Home() {
             </button>
           </div>
         </section>
+      )}
+
+      {/* ── Pipeline Visualizer ──────────────────────────────────────── */}
+      {hasResults && (
+        <div className="py-3">
+          <PipelineVisualizer
+            stages={stages}
+            isProcessing={isProcessing}
+            isDone={!!result}
+          />
+        </div>
       )}
 
       {/* ── Response Panels ─────────────────────────────────────────── */}
