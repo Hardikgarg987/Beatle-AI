@@ -20,7 +20,7 @@ export default function AgentLogViewer({ activeAgentId, streamText }: AgentLogVi
   if (!activeAgentId) return null;
 
   return (
-    <div className="w-full animate-fade-in-up" style={{ padding: "0 1.5rem", marginTop: "-10px", marginBottom: "1rem" }}>
+    <div className="w-full animate-fade-in-up" style={{ padding: "0 1.5rem", marginTop: "8px", marginBottom: "1rem" }}>
       <div
         className="mx-auto flex flex-col"
         style={{
@@ -28,7 +28,7 @@ export default function AgentLogViewer({ activeAgentId, streamText }: AgentLogVi
           background: "var(--bg-elevated)",
           border: "1px solid var(--border-subtle)",
           borderRadius: "12px",
-          height: "300px",  // Taller so users can actually read the raw JSON
+          height: "210px",  // Taller so users can actually read the raw JSON
           overflow: "hidden",
         }}
       >

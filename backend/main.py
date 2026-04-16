@@ -93,6 +93,9 @@ async def _run_pipeline_task(session_id: str, prompt: str, agent_providers: dict
     from db.supabase_client import supabase
 
     try:
+        print(f"\n[DEBUG] ===== NEW PIPELINE REQUEST =====")
+        print(f"[DEBUG] Received agent_providers from frontend: {agent_providers}")
+        print(f"[DEBUG] =====================================\n")
         # 1. Generate Direct Answer first and stream it
         direct_answer = ""
         try:

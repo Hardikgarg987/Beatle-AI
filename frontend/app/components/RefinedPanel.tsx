@@ -28,6 +28,8 @@ interface RefinedPanelProps {
   sessionId: string;
   isProcessing: boolean;
   totalIssuesResolved: number;
+  onToggleExpand: () => void;
+  isExpanded: boolean;
 }
 
 export default function RefinedPanel({
@@ -35,6 +37,8 @@ export default function RefinedPanel({
   result,
   sessionId,
   isProcessing,
+  onToggleExpand,
+  isExpanded,
 }: RefinedPanelProps) {
   return (
     <div id="refined-panel" className="card flex flex-col h-full overflow-hidden">
@@ -91,6 +95,23 @@ export default function RefinedPanel({
             Processing...
           </span>
         )}
+
+        <button
+          onClick={onToggleExpand}
+          className="ml-2 hover:bg-white/10 p-1.5 rounded transition-colors"
+          title={isExpanded ? "Collapse" : "Expand"}
+          style={{ color: "var(--text-muted)" }}
+        >
+          {isExpanded ? (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>
+            </svg>
+          ) : (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+            </svg>
+          )}
+        </button>
       </div>
 
       {/* Content */}

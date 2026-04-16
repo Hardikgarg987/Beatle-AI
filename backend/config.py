@@ -50,7 +50,7 @@ class AgentConfig:
 
 AGENTS: Dict[str, AgentConfig] = {
     "intent_extractor": AgentConfig(
-        model="gemini-3-flash-preview",
+        model="gemma-4-31b-it",
         provider="gemini",
         env_var="GEMINI_KEY_1",
     ),
@@ -60,7 +60,7 @@ AGENTS: Dict[str, AgentConfig] = {
         env_var="GROQ_KEY_1",
     ),
     "critic": AgentConfig(
-        model="gemini-3-flash-preview",
+        model="gemma-4-31b-it",
         provider="gemini",
         env_var="GEMINI_KEY_1",
     ),
@@ -70,7 +70,7 @@ AGENTS: Dict[str, AgentConfig] = {
         env_var="GROQ_KEY_1",
     ),
     "judge": AgentConfig(
-        model="gemini-3-flash-preview",
+        model="gemma-4-31b-it",
         provider="gemini",
         env_var="GEMINI_KEY_1",
     ),

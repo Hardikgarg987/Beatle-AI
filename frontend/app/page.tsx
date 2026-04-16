@@ -25,6 +25,25 @@ export default function Home() {
   const [agentLogs, setAgentLogs] = useState<Record<string, string>>({});
   const [selectedAgentNode, setSelectedAgentNode] = useState<string | null>(null);
 
+  const [expandedPanel, setExpandedPanel] = useState<"direct" | "refined" | null>(null);
+  const [splitRatio, setSplitRatio] = useState<number>(50);
+
+  const startDrag = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      const newSplit = (moveEvent.clientX / window.innerWidth) * 100;
+      setSplitRatio(Math.max(20, Math.min(80, newSplit)));
+    };
+    const handleMouseUp = () => {
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
+      document.body.style.cursor = "";
+    };
+    document.addEventListener("mousemove", handleMouseMove);
+    document.addEventListener("mouseup", handleMouseUp);
+    document.body.style.cursor = "col-resize";
+  }, []);
+
   const [agentProviders, setAgentProviders] = useState<Record<string, string>>({
     intent: "gemini",
     proposer: "groq",
@@ -176,8 +195,7 @@ export default function Home() {
 
       // Handle native SSE connection errors cleanly
       evtSource.onerror = () => {
-        if (isProcessing) {
-          // Only show connection error if we were still waiting for data
+        if (evtSource.readyState !== EventSource.CLOSED) {
           setErrorMessage("Connection to the server was lost.");
         }
         setIsProcessing(false);
@@ -188,7 +206,7 @@ export default function Home() {
       setIsLoading(false);
       setIsProcessing(false);
     }
-  }, []);
+  }, [agentProviders]);
 
   const hasResults = directAnswer || isLoading || isProcessing;
 
@@ -297,7 +315,7 @@ export default function Home() {
           isDone={!!result}
           agentProviders={agentProviders}
           onProviderCycle={handleProviderCycle}
-          onNodeClick={setSelectedAgentNode}
+          onNodeClick={(agentId) => setSelectedAgentNode(prev => prev === agentId ? null : agentId)}
           selectedAgent={selectedAgentNode}
         />
         {(isProcessing || selectedAgentNode) && (
@@ -311,19 +329,54 @@ export default function Home() {
       {/* ── Response Panels ─────────────────────────────────────────── */}
       {hasResults && (
         <section className="flex-1 px-6 pb-6 animate-fade-in-up">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" style={{ minHeight: "480px" }}>
-            <DirectPanel
-              answer={directAnswer}
-              sessionId={sessionId}
-              isLoading={isLoading}
-            />
-            <RefinedPanel
-              stages={stages}
-              result={result}
-              sessionId={sessionId}
-              isProcessing={isProcessing}
-              totalIssuesResolved={totalIssuesResolved}
-            />
+          <div 
+            className={`flex flex-col lg:flex-row gap-4`} 
+            style={{ minHeight: "480px" }}
+          >
+            {/* Direct Panel */}
+            {expandedPanel !== "refined" && (
+              <div style={{ flex: expandedPanel === "direct" ? "1" : `0 0 calc(${splitRatio}% - 0.5rem)` }}>
+                <DirectPanel
+                  answer={directAnswer}
+                  sessionId={sessionId}
+                  isLoading={isLoading}
+                  isExpanded={expandedPanel === "direct"}
+                  onToggleExpand={() => setExpandedPanel(p => p === "direct" ? null : "direct")}
+                />
+              </div>
+            )}
+
+            {/* Resize Handle */}
+            {!expandedPanel && (
+              <div 
+                onMouseDown={startDrag}
+                className="hidden lg:block cursor-col-resize rounded-full transition-colors"
+                style={{ 
+                  width: "4px", 
+                  background: "rgba(139, 92, 246, 0.2)",
+                  margin: "0 -2px", 
+                  zIndex: 10 
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.background = "var(--accent)"}
+                onMouseLeave={(e) => e.currentTarget.style.background = "rgba(139, 92, 246, 0.2)"}
+                title="Drag to resize"
+              />
+            )}
+
+            {/* Refined Panel */}
+            {expandedPanel !== "direct" && (
+              <div style={{ flex: expandedPanel === "refined" ? "1" : `0 0 calc(${100 - splitRatio}% - 0.5rem)` }}>
+                <RefinedPanel
+                  stages={stages}
+                  result={result}
+                  sessionId={sessionId}
+                  isProcessing={isProcessing}
+                  totalIssuesResolved={totalIssuesResolved}
+                  isExpanded={expandedPanel === "refined"}
+                  onToggleExpand={() => setExpandedPanel(p => p === "refined" ? null : "refined")}
+                />
+              </div>
+            )}
           </div>
 
           {/* Logs Panel */}
