@@ -193,14 +193,26 @@ export default function Home() {
         evtSource.close();
       });
 
+      // Safety timeout: if pipeline takes >3 min, auto-cancel
+      const timeoutId = setTimeout(() => {
+        evtSource.close();
+        setIsProcessing(false);
+        setErrorMessage("Pipeline timed out after 3 minutes. The model may be overloaded — try again.");
+      }, 3 * 60 * 1000);
+
       // Handle native SSE connection errors cleanly
       evtSource.onerror = () => {
         if (evtSource.readyState !== EventSource.CLOSED) {
           setErrorMessage("Connection to the server was lost.");
         }
+        clearTimeout(timeoutId);
         setIsProcessing(false);
         evtSource.close();
       };
+
+      // Clear timeout on successful done
+      const origDoneListener = evtSource.addEventListener.bind(evtSource);
+      evtSource.addEventListener("done", () => clearTimeout(timeoutId));
     } catch {
       setErrorMessage("Could not connect to the server.");
       setIsLoading(false);
@@ -340,6 +352,7 @@ export default function Home() {
                   answer={directAnswer}
                   sessionId={sessionId}
                   isLoading={isLoading}
+                  isProcessing={isProcessing}
                   isExpanded={expandedPanel === "direct"}
                   onToggleExpand={() => setExpandedPanel(p => p === "direct" ? null : "direct")}
                 />

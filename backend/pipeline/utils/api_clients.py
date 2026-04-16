@@ -100,7 +100,8 @@ async def _call_ollama(model: str, env_var: str, prompt: str) -> str:
         "stream": False,
     }
 
-    async with httpx.AsyncClient(timeout=120.0) as client:
+    timeout = httpx.Timeout(connect=10.0, read=90.0, write=10.0, pool=5.0)
+    async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.post(url, json=payload, headers=headers)
         response.raise_for_status()
         data = response.json()
@@ -192,7 +193,8 @@ async def _stream_ollama(model: str, env_var: str, prompt: str):
         "prompt": prompt,
         "stream": True,
     }
-    async with httpx.AsyncClient(timeout=120.0) as client:
+    timeout = httpx.Timeout(connect=10.0, read=90.0, write=10.0, pool=5.0)
+    async with httpx.AsyncClient(timeout=timeout) as client:
         async with client.stream("POST", url, json=payload, headers=headers) as response:
             response.raise_for_status()
             async for line in response.aiter_lines():

@@ -8,6 +8,7 @@ interface DirectPanelProps {
   answer: string;
   sessionId: string;
   isLoading: boolean;
+  isProcessing?: boolean;
   onToggleExpand: () => void;
   isExpanded: boolean;
 }
@@ -16,6 +17,7 @@ export default function DirectPanel({
   answer,
   sessionId,
   isLoading,
+  isProcessing,
   onToggleExpand,
   isExpanded,
 }: DirectPanelProps) {
@@ -70,7 +72,7 @@ export default function DirectPanel({
           <div className="markdown-body animate-fade-in">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{answer}</ReactMarkdown>
           </div>
-        ) : isLoading ? (
+        ) : (isLoading || isProcessing) ? (
           <div className="space-y-3">
             {[...Array(5)].map((_, i) => (
               <div
