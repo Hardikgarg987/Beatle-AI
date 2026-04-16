@@ -148,14 +148,35 @@ async def generate_stream(agent_name: str, prompt: str, provider_override: str =
 
     print(f"[DEBUG] generate_stream: agent='{agent_name}', override='{provider_override}' -> provider='{provider}', model='{model}', key='{env_var}'")
 
-    if provider == "gemini":
-        async for chunk in _stream_gemini(model, env_var, prompt): yield chunk
-    elif provider == "groq":
-        async for chunk in _stream_groq(model, env_var, prompt): yield chunk
-    elif provider == "ollama":
-        async for chunk in _stream_ollama(model, env_var, prompt): yield chunk
-    else:
-        raise ValueError(f"Unknown provider '{provider}'")
+    import asyncio
+    
+    max_retries = 3
+    base_delay = 2.0
+    
+    for attempt in range(max_retries):
+        try:
+            if provider == "gemini":
+                async for chunk in _stream_gemini(model, env_var, prompt): yield chunk
+            elif provider == "groq":
+                async for chunk in _stream_groq(model, env_var, prompt): yield chunk
+            elif provider == "ollama":
+                async for chunk in _stream_ollama(model, env_var, prompt): yield chunk
+            else:
+                raise ValueError(f"Unknown provider '{provider}'")
+            return  # Success, exit the retry loop
+            
+        except Exception as e:
+            if attempt == max_retries - 1:
+                raise
+                
+            err_str = str(e).lower()
+            # Do not retry auth errors or validation errors (4XX)
+            if any(code in err_str for code in ["400", "401", "403", "404"]) and "429" not in err_str:
+                raise
+                
+            delay = base_delay * (2 ** attempt)
+            print(f"[DEBUG] API error from {provider} (attempt {attempt + 1}/{max_retries}): {e}. Retrying in {delay}s...")
+            await asyncio.sleep(delay)
 
 
 async def _stream_gemini(model: str, env_var: str, prompt: str):
