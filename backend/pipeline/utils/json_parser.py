@@ -57,7 +57,7 @@ def _extract_first_json_block(text: str) -> str:
 
 
 def _fix_escape_sequences(text: str) -> str:
-    """
+    r"""
     Fix invalid JSON escape sequences inside the raw text.
     The JSON spec only allows: \" \\ \/ \b \f \n \r \t \uXXXX
     Anything else like \C or \p is invalid. We escape those lone backslashes.
