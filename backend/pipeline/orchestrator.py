@@ -24,9 +24,6 @@ def _is_rate_limit(exc: Exception) -> bool:
 async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[str, str] = None) -> PipelineState:
     """
     Execute the full debate pipeline.
-    """
-    async def chunk_callback(agent: str, chunk: str):
-        await stream_callback("chunk", {"agent": agent, "text": chunk})
 
     Args:
         user_prompt: The raw user prompt.
@@ -35,6 +32,8 @@ async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[
     Returns:
         Final PipelineState with the refined answer.
     """
+    async def chunk_callback(agent: str, chunk: str):
+        await stream_callback("chunk", {"agent": agent, "text": chunk})
 
     # ── Stage 1: Extract intent ──────────────────────────────────────
     await stream_callback("stage", "Extracting intent...")
