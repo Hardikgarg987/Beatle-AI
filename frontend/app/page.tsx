@@ -193,12 +193,12 @@ export default function Home() {
         evtSource.close();
       });
 
-      // Safety timeout: if pipeline takes >3 min, auto-cancel
+      // Safety timeout: if pipeline takes >10 min, auto-cancel
       const timeoutId = setTimeout(() => {
         evtSource.close();
         setIsProcessing(false);
-        setErrorMessage("Pipeline timed out after 3 minutes. The model may be overloaded — try again.");
-      }, 3 * 60 * 1000);
+        setErrorMessage("Pipeline timed out after 10 minutes. The model may be overloaded — try again.");
+      }, 10 * 60 * 1000);
 
       // Handle native SSE connection errors cleanly
       evtSource.onerror = () => {
