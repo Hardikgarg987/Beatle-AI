@@ -99,6 +99,7 @@ async def _run_pipeline_task(session_id: str, prompt: str, agent_providers: dict
             async for chunk in generate_stream("proposer", prompt, provider_override=agent_providers.get("proposer")):
                 direct_answer += chunk
                 await stream_callback("direct_chunk", {"text": chunk})
+            await stream_callback("direct_done", {"text": direct_answer})
         except Exception as e:
             if "quota" in str(e).lower() or "429" in str(e):
                 raise RateLimitError("Rate limit hit generating direct answer.")

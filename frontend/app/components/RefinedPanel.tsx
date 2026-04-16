@@ -28,7 +28,6 @@ interface RefinedPanelProps {
   sessionId: string;
   isProcessing: boolean;
   totalIssuesResolved: number;
-  streamingRefined?: string;
 }
 
 export default function RefinedPanel({
@@ -36,7 +35,6 @@ export default function RefinedPanel({
   result,
   sessionId,
   isProcessing,
-  streamingRefined,
 }: RefinedPanelProps) {
   return (
     <div id="refined-panel" className="card flex flex-col h-full overflow-hidden">
@@ -124,24 +122,16 @@ export default function RefinedPanel({
               ))}
             </div>
 
-            {/* Shimmer loader or streaming content */}
-            {streamingRefined ? (
-              <div className="markdown-body">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {streamingRefined}
-                </ReactMarkdown>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {[...Array(4)].map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-3 rounded-lg shimmer"
-                    style={{ width: `${88 - i * 14}%`, animationDelay: `${i * 0.15}s` }}
-                  />
-                ))}
-              </div>
-            )}
+            {/* Shimmer loader */}
+            <div className="space-y-3">
+              {[...Array(4)].map((_, i) => (
+                <div
+                  key={i}
+                  className="h-3 rounded-lg shimmer"
+                  style={{ width: `${88 - i * 14}%`, animationDelay: `${i * 0.15}s` }}
+                />
+              ))}
+            </div>
           </div>
         ) : result ? (
           <div className="animate-fade-in">

@@ -9,6 +9,8 @@ interface PipelineVisualizerProps {
   isDone: boolean;
   agentProviders: Record<string, string>;
   onProviderCycle?: (agentId: string) => void;
+  onNodeClick?: (agentId: string) => void;
+  selectedAgent?: string | null;
 }
 
 const AGENTS = [
@@ -103,6 +105,8 @@ export default function PipelineVisualizer({
   isDone,
   agentProviders,
   onProviderCycle,
+  onNodeClick,
+  selectedAgent,
 }: PipelineVisualizerProps) {
   const activeAgent = useMemo(() => (isProcessing ? getActiveAgent(stages) : null), [stages, isProcessing]);
   const completed = useMemo(() => getCompletedAgents(stages), [stages]);
@@ -138,13 +142,15 @@ export default function PipelineVisualizer({
               currentProvider === "gemini" ? "66,133,244"
                 : currentProvider === "groq" ? "245,80,54"
                 : "139,92,246";
+            const isSelected = selectedAgent === agent.id;
 
             return (
               <div key={agent.id} className="flex items-center" style={{ flex: i < AGENTS.length - 1 ? 1 : "none" }}>
                 {/* Agent node */}
                 <div className="flex flex-col items-center" style={{ position: "relative", zIndex: 2 }}>
                   {/* Icon container */}
-                  <div
+                  <button
+                    onClick={() => onNodeClick && onNodeClick(agent.id)}
                     style={{
                       width: "44px",
                       height: "44px",
@@ -152,19 +158,20 @@ export default function PipelineVisualizer({
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      background: isActive
+                      cursor: onNodeClick ? "pointer" : "default",
+                      background: isActive || isSelected
                         ? `rgba(${providerRgb}, 0.12)`
                         : isCompleted
                         ? "var(--green-subtle)"
                         : "var(--bg-elevated)",
                       border: `1.5px solid ${
-                        isActive
+                        isActive || isSelected
                           ? providerColor
                           : isCompleted
                           ? "var(--green)"
                           : "var(--border-default)"
                       }`,
-                      boxShadow: isActive
+                      boxShadow: isActive || isSelected
                         ? `0 0 20px rgba(${providerRgb}, 0.35), 0 0 40px rgba(${providerRgb}, 0.15)`
                         : isCompleted
                         ? "0 0 12px rgba(34, 197, 94, 0.15)"
@@ -180,7 +187,7 @@ export default function PipelineVisualizer({
                     ) : (
                       <ProviderIcon provider={currentProvider} glow={isActive} />
                     )}
-                  </div>
+                  </button>
 
                   {/* Label */}
                   <span

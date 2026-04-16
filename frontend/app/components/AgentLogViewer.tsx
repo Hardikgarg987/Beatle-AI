@@ -2,12 +2,12 @@
 
 import { useEffect, useRef } from "react";
 
-interface ActiveStreamTerminalProps {
+interface AgentLogViewerProps {
   activeAgentId: string | null;
   streamText: string;
 }
 
-export default function ActiveStreamTerminal({ activeAgentId, streamText }: ActiveStreamTerminalProps) {
+export default function AgentLogViewer({ activeAgentId, streamText }: AgentLogViewerProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom as text streams
@@ -28,7 +28,7 @@ export default function ActiveStreamTerminal({ activeAgentId, streamText }: Acti
           background: "var(--bg-elevated)",
           border: "1px solid var(--border-subtle)",
           borderRadius: "12px",
-          height: "140px",
+          height: "300px",  // Taller so users can actually read the raw JSON
           overflow: "hidden",
         }}
       >
@@ -43,7 +43,7 @@ export default function ActiveStreamTerminal({ activeAgentId, streamText }: Acti
             <div className="w-2 h-2 rounded-full" style={{ background: "var(--green)" }}></div>
           </div>
           <span className="ml-3 text-[10px] font-mono uppercase tracking-widest" style={{ color: "var(--text-muted)" }}>
-            {activeAgentId} output stream
+            {activeAgentId} raw log
           </span>
           <div className="ml-auto flex items-center">
              <div
@@ -68,7 +68,7 @@ export default function ActiveStreamTerminal({ activeAgentId, streamText }: Acti
             whiteSpace: "pre-wrap"
           }}
         >
-          {streamText || <span style={{ opacity: 0.5 }}>Connecting to {activeAgentId}...</span>}
+          {streamText || <span style={{ opacity: 0.5 }}>No logs available for {activeAgentId}...</span>}
         </div>
       </div>
     </div>
