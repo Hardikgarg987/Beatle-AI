@@ -6,6 +6,7 @@ Brutally identifies the most serious flaws in the draft.
 import json
 from pipeline.models import PipelineState, CritiqueModel
 from pipeline.utils.api_clients import generate_stream
+from pipeline.utils.json_parser import extract_json
 
 
 SYSTEM_PROMPT = """You are a brutal, expert critic. Your ONLY job is to find the most serious flaws in this answer. You are not here to be nice. You are here to make the answer better by identifying exactly what is wrong.
@@ -58,5 +59,5 @@ THE ANSWER TO CRITIQUE:
         lines = raw_text.split("\n")
         raw_text = "\n".join(lines[1:-1])
 
-    data = json.loads(raw_text)
+    data = extract_json(raw_text)
     return CritiqueModel(**data)

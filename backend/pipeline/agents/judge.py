@@ -6,6 +6,7 @@ Harsh, calibrated scoring with explicit pass/fail criteria.
 import json
 from pipeline.models import PipelineState, JudgeModel
 from pipeline.utils.api_clients import generate_stream
+from pipeline.utils.json_parser import extract_json
 from config import PASS_THRESHOLD
 
 
@@ -70,5 +71,5 @@ Current round: {state.round}"""
         lines = raw_text.split("\n")
         raw_text = "\n".join(lines[1:-1])
 
-    data = json.loads(raw_text)
+    data = extract_json(raw_text)
     return JudgeModel(**data)

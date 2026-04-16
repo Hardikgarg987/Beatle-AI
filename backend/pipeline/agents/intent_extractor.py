@@ -7,6 +7,7 @@ The rubric quality determines the quality of the entire pipeline.
 import json
 from pipeline.models import IntentModel
 from pipeline.utils.api_clients import generate_stream
+from pipeline.utils.json_parser import extract_json
 
 
 SYSTEM_PROMPT = """You are a ruthlessly precise Intent Extractor. You produce the evaluation rubric that the entire pipeline runs on. If your rubric is vague, every downstream agent fails. If your rubric is specific, every agent knows exactly what to check.
@@ -76,5 +77,5 @@ USER'S PROMPT TO ANALYZE:
         lines = raw_text.split("\n")
         raw_text = "\n".join(lines[1:-1])
 
-    data = json.loads(raw_text)
+    data = extract_json(raw_text)
     return IntentModel(**data)
