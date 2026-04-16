@@ -98,6 +98,9 @@ async def _call_ollama(model: str, env_var: str, prompt: str) -> str:
         "model": model,
         "prompt": prompt,
         "stream": False,
+        "options": {
+            "num_predict": 8192
+        }
     }
 
     timeout = httpx.Timeout(connect=10.0, read=90.0, write=10.0, pool=5.0)
@@ -213,6 +216,9 @@ async def _stream_ollama(model: str, env_var: str, prompt: str):
         "model": model,
         "prompt": prompt,
         "stream": True,
+        "options": {
+            "num_predict": 8192
+        }
     }
     timeout = httpx.Timeout(connect=10.0, read=90.0, write=10.0, pool=5.0)
     async with httpx.AsyncClient(timeout=timeout) as client:

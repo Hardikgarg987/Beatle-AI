@@ -90,6 +90,72 @@ def _fix_escape_sequences(text: str) -> str:
     return ''.join(result)
 
 
+def _auto_close_truncated_json(text: str) -> str:
+    """A best-effort repair for truncated JSON by balancing quotes and structural brackets."""
+    text = text.strip()
+    if not text: return "{}"
+
+    # 1. Close unclosed strings
+    in_string = False
+    escaped = False
+    for char in text:
+        if escaped:
+            escaped = False
+        elif char == '\\':
+            escaped = True
+        elif char == '"':
+            in_string = not in_string
+
+    if in_string:
+        # Before closing, if it ends in a trailing backslash, remove it to avoid escaping the new quote
+        if text.endswith('\\') and not text.endswith('\\\\'):
+            text = text[:-1]
+        text += '"'
+
+    # 2. Balance brackets
+    stack = []
+    in_string = False
+    escaped = False
+    for char in text:
+        if escaped:
+            escaped = False
+            continue
+        if char == '\\':
+            escaped = True
+            continue
+        if char == '"':
+            in_string = not in_string
+            continue
+            
+        if not in_string:
+            if char in "{[":
+                stack.append(char)
+            elif char in "}]":
+                if stack:
+                    # simplistic validation: assumes well-formed before truncation
+                    last = stack[-1]
+                    if (char == "}" and last == "{") or (char == "]" and last == "["):
+                        stack.pop()
+                    else:
+                        stack.pop() # pop anyway on mismatch
+                        
+    # Fast path if already balanced
+    if not stack:
+        return text
+        
+    # Before closing, clean trailing commas or spaces
+    text = text.rstrip(" \n\r\t,")
+
+    while stack:
+        opener = stack.pop()
+        if opener == "{":
+            text += "}"
+        elif opener == "[":
+            text += "]"
+            
+    return text
+
+
 def extract_json(raw_text: str) -> dict:
     """
     Attempt to parse JSON from LLM output using progressive fallback strategies.
@@ -111,8 +177,9 @@ def extract_json(raw_text: str) -> dict:
         lambda t: _extract_first_json_block(t),               # 3. first { }
         lambda t: _fix_escape_sequences(t),                   # 4. fix escapes
         lambda t: _fix_escape_sequences(_strip_fences(t)),    # 5. fence + fix
-        lambda t: _fix_escape_sequences(                      # 6. extract + fix
-                      _extract_first_json_block(_strip_fences(t))),
+        lambda t: _fix_escape_sequences(_extract_first_json_block(_strip_fences(t))), # 6. extract + fix
+        lambda t: _auto_close_truncated_json(_extract_first_json_block(_strip_fences(t))), # 7. truncate repair
+        lambda t: _fix_escape_sequences(_auto_close_truncated_json(_extract_first_json_block(_strip_fences(t)))), # 8. truncate + fix
     ]
 
     last_exc = None
@@ -127,8 +194,5 @@ def extract_json(raw_text: str) -> dict:
 
     # All strategies failed — raise with context
     preview = raw_text[:300]
-    raise json.JSONDecodeError(
-        f"extract_json failed all strategies. Raw preview: {preview!r}",
-        raw_text,
-        0,
-    ) from last_exc
+    error_msg = f"extract_json failed all strategies. Raw preview: {preview!r}. Last underlying error: {last_exc}"
+    raise ValueError(error_msg) from last_exc
