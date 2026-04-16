@@ -150,16 +150,21 @@ export default function Home() {
         evtSource.close();
       });
 
-      evtSource.addEventListener("error", (e) => {
+      evtSource.addEventListener("pipeline_error", (e) => {
         try {
-          const data = JSON.parse((e as MessageEvent).data || "{}");
-          setErrorMessage(data.message || "An error occurred.");
-        } catch { /* SSE disconnect */ }
+          const data = JSON.parse(e.data);
+          setErrorMessage(data.message || "An error occurred in the pipeline.");
+        } catch { /* parse fail */ }
         setIsProcessing(false);
         evtSource.close();
       });
 
+      // Handle native SSE connection errors cleanly
       evtSource.onerror = () => {
+        if (isProcessing) {
+          // Only show connection error if we were still waiting for data
+          setErrorMessage("Connection to the server was lost.");
+        }
         setIsProcessing(false);
         evtSource.close();
       };

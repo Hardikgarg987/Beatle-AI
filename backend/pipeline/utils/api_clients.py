@@ -119,14 +119,33 @@ async def generate_stream(agent_name: str, prompt: str, provider_override: str =
         model = DEFAULT_MODELS_PER_PROVIDER.get(provider)
         if not model:
             raise ValueError(f"No default model mapped for provider: {provider}")
-        if provider == "gemini": env_var = "GEMINI_KEY_1"
-        elif provider == "groq": env_var = "GROQ_KEY_1"
-        elif provider == "ollama": env_var = "OLLAMA_KEY_1"
-        else: env_var = cfg.env_var
+        
+        # If the overridden provider is the same as the default, use the predefined env var to maintain load balancing
+        if provider == cfg.provider.lower():
+            env_var = cfg.env_var
+        else:
+            # Otherwise distribute keys to avoid instant rate limiting
+            if provider == "gemini":
+                key_map = {
+                    "intent_extractor": "GEMINI_KEY_1",
+                    "proposer": "GEMINI_KEY_2",
+                    "critic": "GEMINI_KEY_3",
+                    "refiner": "GEMINI_KEY_4",
+                    "judge": "GEMINI_KEY_1"
+                }
+                env_var = key_map.get(agent_name, "GEMINI_KEY_1")
+            elif provider == "groq":
+                env_var = "GROQ_KEY_1"
+            elif provider == "ollama":
+                env_var = "OLLAMA_KEY_1"
+            else:
+                env_var = cfg.env_var
     else:
         provider = cfg.provider.lower()
         model = cfg.model
         env_var = cfg.env_var
+
+    print(f"[DEBUG] generate_stream: agent='{agent_name}', override='{provider_override}' -> provider='{provider}', model='{model}', key='{env_var}'")
 
     if provider == "gemini":
         async for chunk in _stream_gemini(model, env_var, prompt): yield chunk

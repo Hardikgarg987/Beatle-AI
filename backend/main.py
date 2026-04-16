@@ -136,13 +136,16 @@ async def _run_pipeline_task(session_id: str, prompt: str, agent_providers: dict
         })
     except Exception as e:
         error_msg = str(e)
-        if any(kw in error_msg.lower() for kw in ["429", "quota", "resource_exhausted", "rate limit"]):
+        print(f"[DEBUG] Pipeline exception for session {session_id}: {type(e).__name__} - {error_msg}")
+        if "ratelimiterror" in type(e).__name__.lower() or any(kw in error_msg.lower() for kw in ["429", "quota", "resource_exhausted"]):
             await stream_callback("rate_limit", {
-                "message": "API rate limit exceeded. Please wait a moment and try again.",
+                "message": f"API rate limit exceeded. ({type(e).__name__}: {error_msg})",
                 "type": "rate_limit",
             })
         else:
-            await stream_callback("error", {"message": error_msg})
+            await stream_callback("pipeline_error", {
+                "message": f"Pipeline failed ({type(e).__name__}): {error_msg}",
+            })
     finally:
         # Signal stream end
         queue = active_streams.get(session_id)
