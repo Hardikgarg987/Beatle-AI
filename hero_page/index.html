@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beatle | Multi-Agent LLM Debate Engine</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <canvas id="hero-canvas"></canvas>
+
+    <div class="glow-cursor"></div>
+
+    <header class="navbar">
+        <div class="logo">
+            <span class="logo-icon">🪲</span>
+            <span class="logo-text">Beatle</span>
+        </div>
+        <nav class="nav-links">
+            <a href="#features">Features</a>
+            <a href="#pipeline">How It Works</a>
+            <a href="#cta">Try Locally</a>
+        </nav>
+        <a href="http://localhost:3000" class="btn-primary start-btn">Get Started</a>
+    </header>
+
+    <main>
+        <section class="hero" id="home">
+            <div class="hero-content reveal">
+                <div class="badge">Introducing Beatle v1.0</div>
+                <h1 class="hero-title">
+                    See every model call.<br>
+                    <span class="gradient-text">Swap LLMs.</span><br>
+                    Watch the pipeline think.
+                </h1>
+                <p class="hero-subtitle">Design AI chat flows with multiple LLMs, click into each block to inspect outputs, and compare direct model responses with the final pipeline result.</p>
+                
+                <div class="product-promise">Stop treating chatbot output like a black box.</div>
+                
+                <div class="hero-actions">
+                    <a href="http://localhost:3000" class="btn-primary btn-large">Try the demo</a>
+                    <a href="#pipeline" class="btn-secondary btn-large">View pipeline builder</a>
+                    <a href="#" class="tertiary-link">Read docs</a>
+                </div>
+
+                <div class="feature-strip">
+                    <span>Swap LLMs</span>
+                    <span class="separator">•</span>
+                    <span>Inspect steps</span>
+                    <span class="separator">•</span>
+                    <span>Compare output</span>
+                    <span class="separator">•</span>
+                    <span>Design flows</span>
+                </div>
+            </div>
+            
+            <div class="hero-visual reveal">
+                <!-- Actual UI Replication -->
+                <div class="glass-window real-ui-window">
+                    <div class="ui-header">
+                        <div class="flex items-center gap-2">
+                            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+                        </div>
+                        <div class="mock-title">beatle / chat-session</div>
+                        <div class="flex items-center gap-2">
+                            <span class="ui-badge">v1.0</span>
+                        </div>
+                    </div>
+                    
+                    <div class="ui-body">
+                        <!-- Pipeline settings visualization -->
+                        <div class="real-pipeline-config" id="anim-pipeline">
+                            <div class="agent-node"><div class="node-icon circle"></div><span class="agent-name">Intent</span><span class="model-name">gemini</span></div>
+                            <div class="pipeline-wire"></div>
+                            <div class="agent-node"><div class="node-icon square"></div><span class="agent-name">Proposer</span><span class="model-name">ollama</span></div>
+                            <div class="pipeline-wire"></div>
+                            <div class="agent-node"><div class="node-icon triangle"></div><span class="agent-name">Critic</span><span class="model-name">groq</span></div>
+                            <div class="pipeline-wire"></div>
+                            <div class="agent-node"><div class="node-icon square"></div><span class="agent-name">Refiner</span><span class="model-name">ollama</span></div>
+                            <div class="pipeline-wire"></div>
+                            <div class="agent-node"><div class="node-icon circle"></div><span class="agent-name">Judge</span><span class="model-name">gemini</span></div>
+                        </div>
+
+                        <div class="prompt-box">
+                            <span class="prompt-label">Prompt:</span> <span id="anim-typing"></span><span class="cursor blinking" id="anim-cursor"></span>
+                        </div>
+                        
+                        <div class="ui-layout">
+                            <div class="panels-grid hidden" id="anim-split">
+                                <div class="real-panel">
+                                    <div class="panel-header">
+                                        <div class="panel-dot yellow-dot"></div>
+                                        <h2 class="panel-title">Direct Answer <span class="loader hidden" id="direct-loader"></span></h2>
+                                        <span class="panel-tag yellow-tag">Single Model</span>
+                                    </div>
+                                    <div class="panel-content hidden" id="direct-lines">
+                                        <div class="line w-100"></div>
+                                        <div class="line w-80"></div>
+                                        <div class="line w-60"></div>
+                                    </div>
+                                </div>
+                                <div class="real-panel">
+                                    <div class="panel-header">
+                                        <div class="panel-dot green-dot"></div>
+                                        <h2 class="panel-title">Debated Answer <span class="loader hidden" id="refined-loader"></span></h2>
+                                        <span class="panel-tag green-tag">Beatle Loop</span>
+                                    </div>
+                                    <div class="panel-content hidden" id="refined-lines">
+                                        <div class="line w-100"></div>
+                                        <div class="line w-90"></div>
+                                        <div class="line w-100"></div>
+                                        <div class="line w-75"></div>
+                                    </div>
+                                    <div class="ui-toast hidden" id="refined-toast">
+                                        ✨ Refiner applied patch. Judge passed.
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="real-logs hidden" id="anim-logs">
+                                <div class="logs-header flex items-center justify-between">
+                                    <span>Agent Logs</span>
+                                </div>
+                                <div class="logs-body" id="logs-container">
+                                    <!-- Logs append here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Trust / Credibility Banner -->
+        <section class="trust-banner reveal">
+            <div class="container">
+                <p class="trust-title">Built for teams experimenting with multi-model workflows.</p>
+                <p class="trust-subtitle">Useful for prompt debugging, model comparison, workflow orchestration, and AI prototyping.</p>
+            </div>
+        </section>
+
+        <section class="features section-padding" id="features">
+            <div class="section-header reveal">
+                <h2>The Problem with Single LLMs</h2>
+                <p>They suffer from logical gaps, hallucinated claims, and self-confirmation bias. Beatle eliminates this with adversarial collaboration.</p>
+            </div>
+            <div class="features-grid">
+                <div class="feature-card glass-card reveal stagger-1">
+                    <div class="icon-wrapper"><i class="icon">🤔</i></div>
+                    <h3>Unsupported Claims</h3>
+                    <p>Single models make assertions without reasoning. Beatle's Critic agent brutally demands proof.</p>
+                </div>
+                <div class="feature-card glass-card reveal stagger-2">
+                    <div class="icon-wrapper"><i class="icon">🕳️</i></div>
+                    <h3>Missing Coverage</h3>
+                    <p>Parts of questions are often ignored. The Intent Extractor ensures every constraint is a pass/fail test.</p>
+                </div>
+                <div class="feature-card glass-card reveal stagger-3">
+                    <div class="icon-wrapper"><i class="icon">🛡️</i></div>
+                    <h3>Self-Confirmation Bias</h3>
+                    <p>A model evaluating its own work is inherently flawed. Beatle uses 3 different AI providers to force objectivity.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="pipeline section-padding" id="pipeline">
+            <div class="section-header reveal">
+                <div class="badge">Debate Pipeline</div>
+                <h2>5 Agents. 3 Models. 1 Loop.</h2>
+            </div>
+            
+            <div class="pipeline-container">
+                <div class="agent-card glass-card reveal">
+                    <div class="agent-step">1</div>
+                    <div class="agent-content">
+                        <h3>Intent Extractor <span class="model-tag">Gemini Flash</span></h3>
+                        <p>Builds a strict, hyper-specific rubric based on your prompt.</p>
+                    </div>
+                </div>
+                <div class="pipeline-connector"></div>
+                <div class="agent-card glass-card reveal">
+                    <div class="agent-step">2</div>
+                    <div class="agent-content">
+                        <h3>Proposer <span class="model-tag">Ollama Cloud</span></h3>
+                        <p>Generates the exhaustive, expert-level first draft.</p>
+                    </div>
+                </div>
+                <div class="pipeline-connector"></div>
+                
+                <div class="loop-container reveal">
+                    <div class="loop-label">Debate Loop (max 3 rounds)</div>
+                    <div class="agent-card glass-card outline-glow">
+                        <div class="agent-step">3</div>
+                        <div class="agent-content">
+                            <h3>Critic <span class="model-tag">Groq Llama</span></h3>
+                            <p>Brutally finds the worst flaws and quotes exact errors.</p>
+                        </div>
+                    </div>
+                    <div class="agent-card glass-card outline-glow mt-4">
+                        <div class="agent-step">4</div>
+                        <div class="agent-content">
+                            <h3>Refiner <span class="model-tag">Ollama Cloud</span></h3>
+                            <p>Surgically fixes the draft. Zero collateral damage.</p>
+                        </div>
+                    </div>
+                    <div class="agent-card glass-card outline-glow mt-4">
+                        <div class="agent-step">5</div>
+                        <div class="agent-content">
+                            <h3>Judge <span class="model-tag">Groq Llama</span></h3>
+                            <p>Harshly scores the revision against the rubric.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="cta-section section-padding" id="cta">
+            <div class="glass-card cta-card reveal">
+                <h2>Ready to experience deep reasoning?</h2>
+                <p>Run your toughest prompts through the Beatle pipeline locally.</p>
+                <a href="http://localhost:3000" class="btn-primary btn-large cta-btn">Go to Dashboard</a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="logo">
+                <span class="logo-icon">🪲</span>
+                <span class="logo-text">Beatle</span>
+            </div>
+            <p>Built with adversarial AI.</p>
+            <div class="footer-links">
+                <a href="#">GitHub</a>
+                <a href="#">Report Bug</a>
+            </div>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
