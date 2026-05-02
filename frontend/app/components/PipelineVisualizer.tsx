@@ -218,21 +218,40 @@ export default function PipelineVisualizer({
                     }}
                     title={canEdit ? "Click to change provider" : ""}
                     style={{
-                      fontSize: "7px",
-                      color: isPending ? "var(--text-muted)" : "var(--text-secondary)",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "3px",
+                      fontSize: "8px",
+                      fontWeight: 600,
+                      color: canEdit ? "var(--text-primary)" : "var(--text-muted)",
                       textTransform: "uppercase",
-                      letterSpacing: "0.06em",
-                      opacity: canEdit ? 0.8 : 0.6,
-                      marginTop: "2px",
+                      letterSpacing: "0.04em",
+                      marginTop: "4px",
                       background: canEdit ? "var(--bg-elevated)" : "transparent",
-                      border: canEdit ? "1px solid var(--border-subtle)" : "none",
-                      padding: canEdit ? "2px 6px" : "0",
-                      borderRadius: "8px",
+                      border: canEdit ? "1px solid var(--border-default)" : "1px solid transparent",
+                      padding: canEdit ? "3px 8px" : "0",
+                      borderRadius: "12px",
                       cursor: canEdit ? "pointer" : "default",
                       transition: "all 0.2s ease",
+                      boxShadow: canEdit ? "var(--shadow-sm)" : "none",
+                    }}
+                    onMouseEnter={(e) => {
+                      if (canEdit) {
+                        e.currentTarget.style.background = "var(--bg-card-hover)";
+                        e.currentTarget.style.borderColor = "var(--border-strong)";
+                        e.currentTarget.style.transform = "translateY(-1px)";
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (canEdit) {
+                        e.currentTarget.style.background = "var(--bg-elevated)";
+                        e.currentTarget.style.borderColor = "var(--border-default)";
+                        e.currentTarget.style.transform = "translateY(0)";
+                      }
                     }}
                   >
                     {currentProvider}
+                    {canEdit && <span style={{ opacity: 0.6, fontSize: "8px", marginLeft: "2px" }}>▾</span>}
                   </button>
                 </div>
 

@@ -7,6 +7,12 @@ import uuid
 import json
 import asyncio
 from typing import Optional
+from pathlib import Path
+
+is_local = os.getenv("ENVIRONMENT", "local").lower() != "production"
+if is_local:
+    LOGS_DIR = Path("pipeline_logs")
+    LOGS_DIR.mkdir(exist_ok=True)
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -79,6 +85,18 @@ async def api_run(req: RunRequest):
             payload = json.dumps(data)
         else:
             payload = str(data)
+            
+        if is_local:
+            try:
+                log_file = LOGS_DIR / f"{session_id}.log"
+                with open(log_file, "a", encoding="utf-8") as f:
+                    if event_type == "stage":
+                        f.write(f"\n\n=== {data} ===\n")
+                    elif event_type == "chunk" and isinstance(data, dict) and "text" in data:
+                        f.write(data["text"])
+            except Exception:
+                pass
+                
         await queue.put({"event": event_type, "data": payload})
 
     asyncio.create_task(_run_pipeline_task(session_id, req.prompt, req.agent_providers, stream_callback))

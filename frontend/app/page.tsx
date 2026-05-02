@@ -8,7 +8,7 @@ import RefinedPanel, {
   StageInfo,
   PipelineResult,
 } from "./components/RefinedPanel";
-import LogsPanel from "./components/LogsPanel";
+
 import PipelineVisualizer from "./components/PipelineVisualizer";
 import AgentLogViewer from "./components/AgentLogViewer";
 
@@ -256,13 +256,6 @@ export default function Home() {
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 text-[10px]" style={{ color: "var(--text-muted)" }}>
-            <div
-              className="w-1.5 h-1.5 rounded-full"
-              style={{ background: "var(--green)", boxShadow: "0 0 4px var(--green)" }}
-            />
-            5 Agents
-          </div>
           <ThemeToggle />
         </div>
       </header>
@@ -283,9 +276,6 @@ export default function Home() {
             >
               Ask anything.
             </h2>
-            <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-              Your prompt runs through 5 AI agents — drafted, challenged, revised, and scored.
-            </p>
           </div>
         )}
         <PromptInput onSubmit={handleSubmit} isLoading={isLoading} />
@@ -390,16 +380,6 @@ export default function Home() {
                 />
               </div>
             )}
-          </div>
-
-          {/* Logs Panel */}
-          <div className="mt-4">
-            <LogsPanel
-              stages={stages}
-              result={result}
-              isProcessing={isProcessing}
-              totalIssuesResolved={totalIssuesResolved}
-            />
           </div>
         </section>
       )}
