@@ -26,7 +26,15 @@ Return ONLY the answer. No "Sure, here's..." preamble. No "I hope this helps" cl
 
 async def run(state: PipelineState, chunk_callback = None) -> str:
     """Generate the initial draft answer."""
-    prompt = f"""{SYSTEM_PROMPT}
+    history_block = ""
+    if state.conversation_history:
+        lines = []
+        for turn in state.conversation_history:
+            role_label = "User" if turn.role == "user" else "Assistant"
+            lines.append(f"{role_label}: {turn.content[:500]}")
+        history_block = f"\n\nCONVERSATION HISTORY (prior turns — build on this context):\n" + "\n".join(lines) + "\n"
+
+    prompt = f"""{SYSTEM_PROMPT}{history_block}
 
 USER'S QUESTION:
 {state.user_prompt}

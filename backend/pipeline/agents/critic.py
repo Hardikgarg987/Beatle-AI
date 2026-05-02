@@ -38,7 +38,15 @@ Return ONLY valid JSON. No markdown fences. No explanation."""
 
 async def run(state: PipelineState, chunk_callback = None) -> CritiqueModel:
     """Critique the current answer against the rubric."""
-    prompt = f"""{SYSTEM_PROMPT}
+    history_block = ""
+    if state.conversation_history:
+        lines = []
+        for turn in state.conversation_history:
+            role_label = "User" if turn.role == "user" else "Assistant"
+            lines.append(f"{role_label}: {turn.content[:500]}")
+        history_block = f"\n\nCONVERSATION HISTORY (check if the answer correctly builds on prior context):\n" + "\n".join(lines) + "\n"
+
+    prompt = f"""{SYSTEM_PROMPT}{history_block}
 
 THE USER'S ORIGINAL QUESTION (check if every part is answered):
 {state.user_prompt}

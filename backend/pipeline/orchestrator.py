@@ -4,9 +4,9 @@ Runs up to MAX_ROUNDS of critique-revision, stopping early on pass or diminishin
 """
 
 import json
-from pipeline.models import PipelineState, RoundRecord
+from pipeline.models import PipelineState, RoundRecord, ConversationTurn
 from pipeline.agents import intent_extractor, proposer, critic, refiner, judge
-from config import MAX_ROUNDS, MIN_SCORE_DELTA
+from config import MAX_ROUNDS, MIN_SCORE_DELTA, MAX_HISTORY_TURNS
 from db.supabase_client import supabase
 
 
@@ -21,17 +21,24 @@ def _is_rate_limit(exc: Exception) -> bool:
     return any(kw in msg for kw in ["429", "resource_exhausted", "quota", "rate limit", "rate_limit"])
 
 
-async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[str, str] = None) -> PipelineState:
+async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[str, str] = None, conversation_history: list[dict] = None) -> PipelineState:
     """
     Execute the full debate pipeline.
 
     Args:
         user_prompt: The raw user prompt.
         stream_callback: async callable(event_type, data) for SSE updates.
+        agent_providers: Optional provider overrides per agent.
+        conversation_history: Optional list of prior conversation turns.
 
     Returns:
         Final PipelineState with the refined answer.
     """
+    # Parse and cap history
+    history_turns = []
+    if conversation_history:
+        for turn in conversation_history[-MAX_HISTORY_TURNS * 2:]:
+            history_turns.append(ConversationTurn(role=turn["role"], content=turn["content"]))
     async def chunk_callback(agent: str, chunk: str):
         await stream_callback("chunk", {"agent": agent, "text": chunk})
 
@@ -41,7 +48,8 @@ async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[
         intent = await intent_extractor.run(
             user_prompt,
             provider_override=agent_providers.get("intent_extractor", agent_providers.get("intent")) if agent_providers else None,
-            chunk_callback=chunk_callback
+            chunk_callback=chunk_callback,
+            conversation_history=history_turns
         )
     except Exception as e:
         if _is_rate_limit(e):
@@ -61,6 +69,7 @@ async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[
         previous_score=0.0,
         passed=False,
         agent_providers=agent_providers or {},
+        conversation_history=history_turns,
     )
 
     # ── Stage 2: Drafting ────────────────────────────────────────────

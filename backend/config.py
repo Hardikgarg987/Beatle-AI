@@ -95,6 +95,7 @@ OLLAMA_BASE_URL = "https://ollama.com/api"
 MAX_ROUNDS = 3                 # Hard cap on critique-revision rounds
 PASS_THRESHOLD = 0.75          # Judge score >= this → passed
 MIN_SCORE_DELTA = 0.05         # Stop if improvement is below this after round 1
+MAX_HISTORY_TURNS = 10         # Max prior conversation turns injected into agent prompts
 
 
 # ── Server Settings ──────────────────────────────────────────────────

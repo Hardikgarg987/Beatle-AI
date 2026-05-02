@@ -44,7 +44,15 @@ Return ONLY valid JSON. No markdown. No explanation."""
 
 async def run(state: PipelineState, chunk_callback = None) -> JudgeModel:
     """Score the current answer harshly and fairly."""
-    prompt = f"""{SYSTEM_PROMPT.replace("{pass_threshold}", str(PASS_THRESHOLD))}
+    history_block = ""
+    if state.conversation_history:
+        lines = []
+        for turn in state.conversation_history:
+            role_label = "User" if turn.role == "user" else "Assistant"
+            lines.append(f"{role_label}: {turn.content[:500]}")
+        history_block = f"\n\nCONVERSATION HISTORY (verify the answer correctly references prior context):\n" + "\n".join(lines) + "\n"
+
+    prompt = f"""{SYSTEM_PROMPT.replace("{pass_threshold}", str(PASS_THRESHOLD))}{history_block}
 
 USER'S ORIGINAL QUESTION:
 {state.user_prompt}

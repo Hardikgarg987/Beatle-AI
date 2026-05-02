@@ -31,7 +31,15 @@ Return ONLY the revised answer. No "Here's the revised version" preamble. No cha
 
 async def run(state: PipelineState, chunk_callback = None) -> str:
     """Fix specific issues in the current answer."""
-    prompt = f"""{SYSTEM_PROMPT}
+    history_block = ""
+    if state.conversation_history:
+        lines = []
+        for turn in state.conversation_history:
+            role_label = "User" if turn.role == "user" else "Assistant"
+            lines.append(f"{role_label}: {turn.content[:500]}")
+        history_block = f"\n\nCONVERSATION HISTORY (maintain continuity with prior turns):\n" + "\n".join(lines) + "\n"
+
+    prompt = f"""{SYSTEM_PROMPT}{history_block}
 
 USER'S ORIGINAL QUESTION:
 {state.user_prompt}

@@ -10,6 +10,11 @@ JudgeModel    — output of the Judge agent.
 from pydantic import BaseModel, Field
 from typing import List, Literal
 
+class ConversationTurn(BaseModel):
+    """A single turn in the conversation history (user query + assistant response)."""
+    role: Literal["user", "assistant"]
+    content: str
+
 
 class IntentModel(BaseModel):
     """Output of the Intent Extractor agent."""
@@ -57,3 +62,4 @@ class PipelineState(BaseModel):
     passed: bool = False
     rounds_history: List[RoundRecord] = Field(default_factory=list)
     agent_providers: dict[str, str] = Field(default_factory=dict)
+    conversation_history: List[ConversationTurn] = Field(default_factory=list)

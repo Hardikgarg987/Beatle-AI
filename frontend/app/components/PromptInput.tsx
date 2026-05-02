@@ -5,9 +5,10 @@ import { useState, useRef, useEffect } from "react";
 interface PromptInputProps {
   onSubmit: (prompt: string) => void;
   isLoading: boolean;
+  turnCount?: number;
 }
 
-export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
+export default function PromptInput({ onSubmit, isLoading, turnCount = 0 }: PromptInputProps) {
   const [prompt, setPrompt] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -51,6 +52,7 @@ export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
   const handleSubmit = () => {
     if (prompt.trim() && !isLoading) {
       onSubmit(prompt.trim());
+      setPrompt("");
     }
   };
 
@@ -63,12 +65,12 @@ export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
 
   return (
     <div
-      className="flex items-end gap-2 px-2 py-2"
+      className="flex items-center gap-2 px-2 py-1.5"
       style={{
         background: "var(--bg-card)",
         border: "1px solid var(--border-default)",
-        borderRadius: "24px",
-        boxShadow: "var(--shadow-lg), var(--shadow-glow)",
+        borderRadius: "20px",
+        boxShadow: "var(--shadow-sm), var(--shadow-glow)",
         transition: "all 0.3s ease",
       }}
     >
@@ -81,13 +83,13 @@ export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
         placeholder={placeholder + (placeholder ? "|" : "")}
         disabled={isLoading}
         rows={1}
-        className="flex-1 resize-none px-4 py-2.5 text-sm focus:outline-none"
+        className="flex-1 resize-none px-4 py-2 text-sm focus:outline-none"
         style={{
           background: "transparent",
           color: "var(--text-primary)",
-          minHeight: "44px",
-          maxHeight: "200px",
-          lineHeight: "1.6",
+          minHeight: "36px",
+          maxHeight: "120px",
+          lineHeight: "1.5",
         }}
       />
 
@@ -95,7 +97,7 @@ export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
         id="submit-btn"
         onClick={handleSubmit}
         disabled={!prompt.trim() || isLoading}
-        className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-full cursor-pointer mb-0.5 mr-0.5"
+        className="flex-shrink-0 flex items-center justify-center w-8 h-8 rounded-full cursor-pointer mb-0.5 mr-0.5"
         style={{
           background: prompt.trim() && !isLoading
             ? "var(--accent)"

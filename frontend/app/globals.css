@@ -245,3 +245,9 @@ body {
 .markdown-body th, .markdown-body td { border: 1px solid var(--border-default); padding: 0.5em 0.75em; text-align: left; }
 .markdown-body th { background: var(--bg-elevated); font-weight: 600; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.02em; color: var(--text-secondary); }
 .markdown-body td { font-size: 0.88em; }
+
+/* Pipeline strip shimmer animation */
+@keyframes shimmer-line {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}

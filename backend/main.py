@@ -51,6 +51,7 @@ active_streams: dict[str, asyncio.Queue] = {}
 class RunRequest(BaseModel):
     prompt: str
     agent_providers: dict[str, str] = {}
+    conversation_history: list[dict] = []
 
 
 class RunResponse(BaseModel):
@@ -99,12 +100,12 @@ async def api_run(req: RunRequest):
                 
         await queue.put({"event": event_type, "data": payload})
 
-    asyncio.create_task(_run_pipeline_task(session_id, req.prompt, req.agent_providers, stream_callback))
+    asyncio.create_task(_run_pipeline_task(session_id, req.prompt, req.agent_providers, stream_callback, req.conversation_history))
 
     return RunResponse(session_id=session_id)
 
 
-async def _run_pipeline_task(session_id: str, prompt: str, agent_providers: dict[str, str], stream_callback):
+async def _run_pipeline_task(session_id: str, prompt: str, agent_providers: dict[str, str], stream_callback, conversation_history: list[dict] = None):
     """Background task: runs the full debate pipeline and streams events."""
     from pipeline.orchestrator import RateLimitError, run_pipeline
     from pipeline.utils.api_clients import generate_stream
@@ -116,8 +117,17 @@ async def _run_pipeline_task(session_id: str, prompt: str, agent_providers: dict
         print(f"[DEBUG] =====================================\n")
         # 1. Generate Direct Answer first and stream it
         direct_answer = ""
+        # Build history-augmented prompt for the direct answer
+        direct_prompt = prompt
+        if conversation_history:
+            history_lines = []
+            for turn in conversation_history[-20:]:  # cap at last 10 turns (20 entries)
+                role_label = "User" if turn["role"] == "user" else "Assistant"
+                history_lines.append(f"{role_label}: {turn['content'][:500]}")
+            history_block = "\n".join(history_lines)
+            direct_prompt = f"CONVERSATION HISTORY:\n{history_block}\n\nCURRENT QUESTION:\n{prompt}"
         try:
-            async for chunk in generate_stream("proposer", prompt, provider_override=agent_providers.get("proposer")):
+            async for chunk in generate_stream("proposer", direct_prompt, provider_override=agent_providers.get("proposer")):
                 direct_answer += chunk
                 await stream_callback("direct_chunk", {"text": chunk})
             await stream_callback("direct_done", {"text": direct_answer})
@@ -136,7 +146,7 @@ async def _run_pipeline_task(session_id: str, prompt: str, agent_providers: dict
             pass
 
         # 2. Run the debate pipeline
-        final_state = await run_pipeline(prompt, stream_callback, agent_providers=agent_providers)
+        final_state = await run_pipeline(prompt, stream_callback, agent_providers=agent_providers, conversation_history=conversation_history)
 
         # Persist final results to Supabase
         try:

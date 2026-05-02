@@ -5,7 +5,8 @@ The rubric quality determines the quality of the entire pipeline.
 """
 
 import json
-from pipeline.models import IntentModel
+from typing import List
+from pipeline.models import IntentModel, ConversationTurn
 from pipeline.utils.api_clients import generate_stream
 from pipeline.utils.json_parser import extract_json
 
@@ -60,11 +61,19 @@ Return a JSON object with exactly these fields:
 Return ONLY valid JSON. No markdown fences. No explanation."""
 
 
-async def run(user_prompt: str, provider_override: str = None, chunk_callback = None) -> IntentModel:
+async def run(user_prompt: str, provider_override: str = None, chunk_callback = None, conversation_history: List[ConversationTurn] = None) -> IntentModel:
     """Extract intent and build a hyper-specific evaluation rubric."""
-    prompt = f"""{SYSTEM_PROMPT}
+    history_block = ""
+    if conversation_history:
+        lines = []
+        for turn in conversation_history:
+            role_label = "User" if turn.role == "user" else "Assistant"
+            lines.append(f"{role_label}: {turn.content[:500]}")
+        history_block = f"\n\nCONVERSATION HISTORY (prior turns for context):\n" + "\n".join(lines) + "\n"
 
-USER'S PROMPT TO ANALYZE:
+    prompt = f"""{SYSTEM_PROMPT}{history_block}
+
+USER'S CURRENT PROMPT TO ANALYZE:
 {user_prompt}"""
 
     raw_text = ""
