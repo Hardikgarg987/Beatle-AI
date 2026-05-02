@@ -22,6 +22,7 @@ export default function Home() {
   const [agentLogs, setAgentLogs] = useState<Record<string, string>>({});
   const [selectedAgentNode, setSelectedAgentNode] = useState<string | null>(null);
   const [currentStages, setCurrentStages] = useState<StageInfo[]>([]);
+  const [isPipelineHovered, setIsPipelineHovered] = useState(false);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
   const activeTurnIdRef = useRef<string | null>(null);
@@ -393,15 +394,11 @@ export default function Home() {
             background: "var(--bg-primary)",
             position: "relative",
             overflow: "hidden",
-            maxHeight: "4px",
+            maxHeight: isPipelineHovered ? (selectedAgentNode && agentLogs[selectedAgentNode] ? "400px" : "160px") : "4px",
             transition: "max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
           }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.maxHeight = selectedAgentNode && agentLogs[selectedAgentNode] ? "400px" : "160px";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.maxHeight = "4px";
-          }}
+          onMouseEnter={() => setIsPipelineHovered(true)}
+          onMouseLeave={() => setIsPipelineHovered(false)}
         >
           {/* Accent hint line (always visible at 4px height) */}
           <div
