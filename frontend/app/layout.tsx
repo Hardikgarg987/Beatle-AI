@@ -13,9 +13,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Beatle — LLM Debate Engine",
+  title: "Beatle | AI debate engine",
   description:
-    "Multi-agent AI that improves answer quality through structured critique-revision loops. See direct vs refined answers side-by-side.",
+    "Compare two answers side by side and replay how five AI agents draft, critique and refine a response. Try three interactive examples without an account.",
 };
 
 export default function RootLayout({
