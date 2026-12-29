@@ -1,6 +1,11 @@
 name: Update private Beatle Space
 on:
   workflow_dispatch:
+    inputs:
+      private_check:
+        description: Run one synthetic debate with confirmed free Gemini and Groq keys
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency: beatle-space
@@ -18,7 +23,7 @@ jobs:
           git ls-tree -r --name-only HEAD:backend | diff -u .github/space-files.txt -
           test -z "$(git ls-tree -r HEAD:backend | grep -v '^100644 ' || true)"
           docker build -t beatle-check backend
-          docker run --rm --network=none -v "$PWD/backend/test_privacy.py:/app/test_privacy.py:ro" beatle-check python -B -m unittest test_privacy
+          docker run --rm --network=none -v "$PWD/backend/test_privacy.py:/app/test_privacy.py:ro" -v "$PWD/backend/test_limits.py:/app/test_limits.py:ro" beatle-check python -B -m unittest test_privacy test_limits
       - name: Publish the approved tree without rewriting history
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -37,3 +42,40 @@ jobs:
           git config user.email '157042677+Hardikgarg987@users.noreply.github.com'
           commit=$(git commit-tree HEAD:backend -p FETCH_HEAD -m "Deploy Beatle backend from $GITHUB_SHA")
           git push "$target" "$commit:refs/heads/main"
+      - name: Check private runtime with one synthetic prompt
+        if: inputs.private_check
+        timeout-minutes: 12
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          api=https://huggingface.co/api/spaces/hardikgarg987/Beatle-api
+          health=https://hardikgarg987-beatle-api.hf.space/health
+          auth="Authorization: Bearer $HF_TOKEN"
+          curl -fsS -H "$auth" "$api" | jq -e '.private == true and .host == "https://hardikgarg987-beatle-api.hf.space"' >/dev/null
+          curl -fsS -H "$auth" "$api/variables" | jq -e 'has("BEATLE_CHECK_UNTIL") | not' >/dev/null
+          until_time=$(($(date +%s)+600))
+          echo "check_id=$until_time" >> "$GITHUB_ENV"
+          curl -fsS -X POST -H "$auth" -H 'Content-Type: application/json' -d "{\"key\":\"BEATLE_CHECK_UNTIL\",\"value\":\"$until_time\"}" "$api/variables" -o /dev/null
+          while [ "$(date +%s)" -lt "$until_time" ]; do
+            sleep 12
+            if ! curl -fsS --max-time 20 -H "$auth" "$health" > "$RUNNER_TEMP/result.json"; then continue; fi
+            if jq -e --arg id "$until_time" '.check.id == $id and .check.status != "running"' "$RUNNER_TEMP/result.json" >/dev/null; then
+              jq '.check | {status, providers, rounds}' "$RUNNER_TEMP/result.json"
+              jq -e '.check.status == "passed"' "$RUNNER_TEMP/result.json" >/dev/null
+              exit 0
+            fi
+          done
+          exit 1
+      - name: Clear temporary private check
+        if: always() && env.check_id != ''
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          api=https://huggingface.co/api/spaces/hardikgarg987/Beatle-api/variables
+          auth="Authorization: Bearer $HF_TOKEN"
+          if curl -fsS --retry 3 -H "$auth" "$api" | jq -e --arg id "$check_id" '.BEATLE_CHECK_UNTIL.value == $id' >/dev/null; then
+            curl -fsS --retry 3 -X DELETE -H "$auth" -H 'Content-Type: application/json' -d '{"key":"BEATLE_CHECK_UNTIL"}' "$api" -o /dev/null
+          fi
+          curl -fsS -H "$auth" "$api" | jq -e 'has("BEATLE_CHECK_UNTIL") | not' >/dev/null

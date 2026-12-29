@@ -6,6 +6,7 @@ Procfile
 README.md
 config.py
 db/__init__.py
+db/private_access.sql
 db/schema.sql
 db/supabase_client.py
 main.py
@@ -25,5 +26,6 @@ pipeline/utils/streaming.py
 requirements.txt
 test_api.py
 test_json.py
+test_limits.py
 test_ollama.py
 test_privacy.py

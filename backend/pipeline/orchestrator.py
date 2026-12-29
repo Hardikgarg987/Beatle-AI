@@ -3,6 +3,7 @@ Orchestrator — Main pipeline loop controller.
 Runs up to MAX_ROUNDS of critique-revision, stopping early on pass or diminishing returns.
 """
 
+import asyncio
 import json
 from pipeline.models import PipelineState, RoundRecord, ConversationTurn
 from pipeline.agents import intent_extractor, proposer, critic, refiner, judge
@@ -151,7 +152,7 @@ async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[
 async def _save_round(state: PipelineState, round_num: int, critique_result, session_id: str):
     """Persist round data to Supabase (best-effort)."""
     try:
-        supabase.table("rounds").insert({
+        await asyncio.to_thread(lambda: supabase.table("rounds").insert({
             "session_id": session_id,
             "round_num": round_num,
             "draft": state.current_answer,
@@ -161,6 +162,6 @@ async def _save_round(state: PipelineState, round_num: int, critique_result, ses
                 "suggested_focus": critique_result.suggested_focus,
             }),
             "score": state.score,
-        }).execute()
+        }).execute())
     except Exception:
         pass  # DB is optional for local dev

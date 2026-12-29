@@ -18,6 +18,8 @@ async def direct(*args, **kwargs):
 
 class PrivacyTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
+        main.starts.clear()
+        self.enterContext(patch.object(api_clients, "available", return_value=("groq",)))
         for module, response in (
             (pipeline.intent_extractor, IntentModel()),
             (pipeline.proposer, "draft"),
@@ -31,8 +33,8 @@ class PrivacyTests(unittest.IsolatedAsyncioTestCase):
 
     async def run_sample(self, db):
         with patch.object(main, "supabase", db), patch.object(pipeline, "supabase", db):
-            result = await main.api_run(main.RunRequest(prompt="synthetic"))
-            stream = await main.api_stream(result.session_id)
+            result = await main.api_run(main.RunRequest(prompt="synthetic"), "test")
+            stream = await main.api_stream(result.session_id, "test")
             events = [event async for event in stream.body_iterator]
             self.assertIn("direct_done", [e["event"] for e in events])
             self.assertEqual(events[-1]["event"], "done")
@@ -69,10 +71,12 @@ class PrivacyTests(unittest.IsolatedAsyncioTestCase):
             db.table.assert_called_once_with("sessions")
 
     async def test_no_false_feedback_success(self):
+        key = str(main.uuid.uuid4())
+        main.owners[key] = ("test", main.monotonic()+60)
         for db in (None, Mock()):
             if db is not None:
                 db.table.side_effect = RuntimeError("private detail")
             with patch.object(main, "supabase", db), self.assertRaises(HTTPException) as err:
-                await main.api_feedback(main.FeedbackRequest(session_id="sample", panel="direct", rating="up"))
+                await main.api_feedback(main.FeedbackRequest(session_id=key, panel="direct", rating="up"), "test")
             self.assertEqual(err.exception.status_code, 503)
             self.assertNotIn("private detail", err.exception.detail)

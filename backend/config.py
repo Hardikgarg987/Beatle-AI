@@ -32,57 +32,17 @@ class AgentConfig:
     provider: str          # "gemini", "groq", or "ollama"
     env_var: str           # environment variable holding the API key
 
-# ─────────────────────────────────────────────────────────────────────
-# BEST COMBO STRATEGY:
-#
-#   Intent Extractor → Gemini Flash  (fast classification, structured JSON)
-#   Proposer         → Ollama Cloud  (strong open-source generation)
-#   Critic           → Groq          (ultra-fast analysis from a different model family)
-#   Refiner          → Ollama Cloud  (same strong model for consistent revisions)
-#   Judge            → Groq          (fast scoring from yet another model family = less bias)
-#
-#   Why this mix?
-#   • Uses 3 different model families → reduces groupthink / self-confirmation bias
-#   • Gemini Flash for the lightweight extraction step (fastest, cheapest)
-#   • Ollama Cloud for heavy generation (Proposer + Refiner need quality writing)
-#   • Groq for Critic + Judge (ultra-fast inference, different model = unbiased critique)
-# ─────────────────────────────────────────────────────────────────────
-
-AGENTS: Dict[str, AgentConfig] = {
-    "intent_extractor": AgentConfig(
-        model="gemini-3.1-flash-lite-preview",
-        provider="gemini",
-        env_var="GEMINI_KEY_1",
-    ),
-    "proposer": AgentConfig(
-        model="gpt-oss:20b-cloud",
-        provider="ollama",
-        env_var="OLLAMA_KEY_1",
-    ),
-    "critic": AgentConfig(
-        model="gemini-3.1-flash-lite-preview",
-        provider="gemini",
-        env_var="GEMINI_KEY_1",
-    ),
-    "refiner": AgentConfig(
-        model="gpt-oss:20b-cloud",
-        provider="ollama",
-        env_var="OLLAMA_KEY_1",
-    ),
-    "judge": AgentConfig(
-        model="gemini-3.1-flash-lite-preview",
-        provider="gemini",
-        env_var="GEMINI_KEY_1",
-    ),
-}
-
-# ── Dynamic Provider Override ────────────────────────────────────────
-# Automatically selects this model if the user forces a specific provider
-# via the dynamic pipeline UI.
 DEFAULT_MODELS_PER_PROVIDER = {
-    "gemini": "gemini-3.1-flash-lite-preview",
-    "groq": "llama-3.3-70b-versatile",
-    "ollama": "gpt-oss:20b-cloud",
+    "gemini": "gemini-3.5-flash-lite",
+    "groq": "openai/gpt-oss-20b",
+    "ollama": "gpt-oss:20b",
+}
+AGENTS = {
+    name: AgentConfig(DEFAULT_MODELS_PER_PROVIDER[provider], provider, provider.upper() + "_KEY_1")
+    for name, provider in {
+        "intent_extractor": "gemini", "proposer": "groq", "critic": "gemini",
+        "refiner": "groq", "judge": "gemini",
+    }.items()
 }
 
 # ── Ollama Cloud Settings ────────────────────────────────────────────
@@ -92,7 +52,7 @@ OLLAMA_BASE_URL = "https://ollama.com/api"
 
 
 # ── Pipeline Settings ────────────────────────────────────────────────
-MAX_ROUNDS = 3                 # Hard cap on critique-revision rounds
+MAX_ROUNDS = 2                 # Hard cap on critique-revision rounds
 PASS_THRESHOLD = 0.75          # Judge score >= this → passed
 MIN_SCORE_DELTA = 0.05         # Stop if improvement is below this after round 1
 MAX_HISTORY_TURNS = 10         # Max prior conversation turns injected into agent prompts
