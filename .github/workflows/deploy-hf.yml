@@ -15,15 +15,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Verify deployment files
-        run: |
-          git ls-tree -r --name-only HEAD:backend | diff -u .github/space-files.txt -
-          test -z "$(git ls-tree -r HEAD:backend | grep -v '^100644 ' || true)"
-          docker build -t beatle-check backend
-          docker run --rm --network=none -v "$PWD/backend/test_privacy.py:/app/test_privacy.py:ro" -v "$PWD/backend/test_limits.py:/app/test_limits.py:ro" beatle-check python -B -m unittest test_privacy test_limits
+        run: bash .github/verify-backend.sh
       - name: Publish the approved tree without rewriting history
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}

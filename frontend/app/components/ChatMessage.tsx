@@ -149,7 +149,7 @@ export default function ChatMessage({ turn, isActive }: ChatMessageProps) {
                     <div className="flex-1 overflow-auto px-1">
                       {turn.directAnswer ? (
                         <div className="markdown-body" style={{ fontSize: "13px" }}>
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          <ReactMarkdown skipHtml disallowedElements={["img"]} remarkPlugins={[remarkGfm]}>
                             {turn.directAnswer}
                           </ReactMarkdown>
                         </div>
@@ -206,7 +206,7 @@ export default function ChatMessage({ turn, isActive }: ChatMessageProps) {
                     <div className="flex-1 overflow-auto px-1">
                       {turn.result ? (
                         <div className="markdown-body" style={{ fontSize: "13px" }}>
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          <ReactMarkdown skipHtml disallowedElements={["img"]} remarkPlugins={[remarkGfm]}>
                             {turn.result.current_answer}
                           </ReactMarkdown>
                         </div>
