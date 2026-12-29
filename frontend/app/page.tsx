@@ -9,6 +9,10 @@ import PipelineVisualizer from "./components/PipelineVisualizer";
 import AgentLogViewer from "./components/AgentLogViewer";
 import ChatMessage, { ChatTurn } from "./components/ChatMessage";
 
+const providers = (process.env.NEXT_PUBLIC_BEATLE_PROVIDERS || "gemini,groq")
+  .split(",").map(s => s.trim()).filter(p => ["gemini", "groq", "ollama"].includes(p));
+const prefer = (p: string) => providers.includes(p) ? p : providers[0] || "gemini";
+
 export default function Home() {
   // ── Chat history state ──────────────────────────────────────────
   const [chatTurns, setChatTurns] = useState<ChatTurn[]>([]);
@@ -26,21 +30,23 @@ export default function Home() {
   const [isPipelineHovered, setIsPipelineHovered] = useState(false);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const stopRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopRef.current?.(), []);
   const activeTurnIdRef = useRef<string | null>(null);
 
   // ── Pipeline providers ──────────────────────────────────────────
   const [agentProviders, setAgentProviders] = useState<Record<string, string>>({
-    intent: "gemini",
-    proposer: "ollama",
-    critic: "gemini",
-    refiner: "ollama",
-    judge: "gemini",
+    intent: prefer("gemini"),
+    proposer: prefer("groq"),
+    critic: prefer("gemini"),
+    refiner: prefer("groq"),
+    judge: prefer("gemini"),
   });
 
   const handleProviderCycle = useCallback((agentId: string) => {
     setAgentProviders((prev) => {
       const current = prev[agentId] || "ollama";
-      const next = current === "gemini" ? "groq" : current === "groq" ? "ollama" : "gemini";
+      const next = providers[(providers.indexOf(current) + 1) % providers.length] || current;
       return { ...prev, [agentId]: next };
     });
   }, []);
@@ -52,6 +58,7 @@ export default function Home() {
 
   // ── New Chat ────────────────────────────────────────────────────
   const handleNewChat = useCallback(() => {
+    stopRef.current?.();
     setChatTurns([]);
     setConversationHistory([]);
     setIsLoading(false);
@@ -103,26 +110,20 @@ export default function Home() {
           body: JSON.stringify({
             prompt,
             agent_providers: agentProviders,
-            conversation_history: conversationHistory,
+            conversation_history: conversationHistory.slice(-20).map(t => ({ ...t, content: t.content.slice(0, 400) })),
           }),
         });
 
+        if (activeTurnIdRef.current !== turnId) {
+          if (runRes.ok) {
+            const stale = await runRes.json();
+            void fetch("/api/stream?sessionId=" + stale.session_id, { method: "DELETE" }).catch(() => {});
+          }
+          return;
+        }
         if (!runRes.ok) {
           const errData = await runRes.json().catch(() => ({}));
-          const detail =
-            errData.detail || errData.error || "Failed to start pipeline";
-          if (
-            runRes.status === 503 ||
-            runRes.status === 429 ||
-            detail.toLowerCase().includes("quota") ||
-            detail.toLowerCase().includes("rate limit")
-          ) {
-            setErrorMessage(
-              "API rate limit exceeded. Please wait a few minutes and try again."
-            );
-          } else {
-            setErrorMessage(detail);
-          }
+          setErrorMessage(typeof errData.detail === "string" ? errData.detail : "Could not start the debate.");
           updateTurn((t) => ({ ...t, isLoading: false, isProcessing: false }));
           setIsLoading(false);
           setIsProcessing(false);
@@ -136,7 +137,7 @@ export default function Home() {
         const evtSource = new EventSource(
           `/api/stream?sessionId=${runData.session_id}`
         );
-        let issueCount = 0;
+
 
         evtSource.addEventListener("stage", (e) => {
           setCurrentStages((prev) => {
@@ -195,15 +196,6 @@ export default function Home() {
           }
         });
 
-        evtSource.addEventListener("round", (e) => {
-          try {
-            const roundData = JSON.parse(e.data);
-            issueCount += roundData.issues?.length ?? 0;
-          } catch {
-            /* ignore */
-          }
-        });
-
         evtSource.addEventListener("done", (e) => {
           try {
             const state = JSON.parse(e.data);
@@ -245,7 +237,7 @@ export default function Home() {
             )
           );
           setIsProcessing(false);
-          evtSource.close();
+          finish();
         });
 
         evtSource.addEventListener("rate_limit", (e) => {
@@ -257,7 +249,7 @@ export default function Home() {
           }
           updateTurn((t) => ({ ...t, isProcessing: false }));
           setIsProcessing(false);
-          evtSource.close();
+          finish();
         });
 
         evtSource.addEventListener("pipeline_error", (e) => {
@@ -271,30 +263,29 @@ export default function Home() {
           }
           updateTurn((t) => ({ ...t, isProcessing: false }));
           setIsProcessing(false);
-          evtSource.close();
+          finish();
         });
 
-        // Safety timeout
-        const timeoutId = setTimeout(() => {
-          evtSource.close();
-          updateTurn((t) => ({ ...t, isProcessing: false }));
-          setIsProcessing(false);
-          setErrorMessage(
-            "Pipeline timed out after 10 minutes. The model may be overloaded — try again."
-          );
-        }, 10 * 60 * 1000);
-
-        evtSource.onerror = () => {
-          if (evtSource.readyState !== EventSource.CLOSED) {
-            setErrorMessage("Connection to the server was lost.");
-          }
+        function finish() {
           clearTimeout(timeoutId);
-          updateTurn((t) => ({ ...t, isProcessing: false }));
-          setIsProcessing(false);
           evtSource.close();
+          if (stopRef.current === stop) stopRef.current = null;
+        }
+        function stop() {
+          finish();
+          void fetch("/api/stream?sessionId=" + runData.session_id, { method: "DELETE" }).catch(() => {});
+          updateTurn(t => ({ ...t, isProcessing: false }));
+          setIsProcessing(false);
+        }
+        stopRef.current = stop;
+        const timeoutId = setTimeout(() => {
+          stop();
+          setErrorMessage("The debate timed out. Please try a shorter prompt.");
+        }, 195000);
+        evtSource.onerror = () => {
+          stop();
+          setErrorMessage("Connection to the server was lost.");
         };
-
-        evtSource.addEventListener("done", () => clearTimeout(timeoutId));
       } catch {
         setErrorMessage("Could not connect to the server.");
         updateTurn((t) => ({ ...t, isLoading: false, isProcessing: false }));
@@ -523,11 +514,15 @@ export default function Home() {
           padding: "0 10% 16px 10%",
         }}
       >
+        {liveEnabled && isProcessing && !isLoading && (
+          <button type="button" onClick={() => stopRef.current?.()} className="mb-2 rounded-lg border px-3 py-1 text-sm">
+            Stop debate
+          </button>
+        )}
         {liveEnabled ? (
           <PromptInput
             onSubmit={handleSubmit}
-            isLoading={isLoading}
-            turnCount={conversationHistory.length / 2}
+            isLoading={isLoading || isProcessing}
           />
         ) : (
           <p role="status" className="rounded-xl border p-4 text-center text-sm">

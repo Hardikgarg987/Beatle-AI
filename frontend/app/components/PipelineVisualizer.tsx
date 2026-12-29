@@ -128,7 +128,6 @@ export default function PipelineVisualizer({
           {AGENTS.map((agent, i) => {
             const isActive = activeAgent === agent.id;
             const isCompleted = completed.has(agent.id) || isDone;
-            const isPending = !isActive && !isCompleted;
             
             const currentProvider = agentProviders[agent.id] || "ollama";
 

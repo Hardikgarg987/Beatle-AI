@@ -1,23 +1,29 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useSyncExternalStore, useEffect } from "react";
+
+function subscribe(notify: () => void) {
+  window.addEventListener("storage", notify);
+  window.addEventListener("beatle-theme", notify);
+  return () => {
+    window.removeEventListener("storage", notify);
+    window.removeEventListener("beatle-theme", notify);
+  };
+}
 
 export default function ThemeToggle() {
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
-
+  const theme = useSyncExternalStore(
+    subscribe,
+    () => localStorage.getItem("beatle-theme") === "light" ? "light" : "dark",
+    () => "dark"
+  );
   useEffect(() => {
-    const saved = localStorage.getItem("beatle-theme") as "dark" | "light" | null;
-    if (saved) {
-      setTheme(saved);
-      document.documentElement.setAttribute("data-theme", saved);
-    }
-  }, []);
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
 
   const toggle = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    document.documentElement.setAttribute("data-theme", next);
-    localStorage.setItem("beatle-theme", next);
+    localStorage.setItem("beatle-theme", theme === "dark" ? "light" : "dark");
+    window.dispatchEvent(new Event("beatle-theme"));
   };
 
   return (

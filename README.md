@@ -8,8 +8,8 @@
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?style=flat-square&logo=fastapi)](https://fastapi.tiangolo.com/)
-[![Gemini](https://img.shields.io/badge/Gemini-3_Flash-4285F4?style=flat-square&logo=google)](https://ai.google.dev/)
-[![Groq](https://img.shields.io/badge/Groq-Llama_3.3_70B-F55036?style=flat-square)](https://groq.com/)
+[![Gemini](https://img.shields.io/badge/Gemini-3.5_Flash_Lite-4285F4?style=flat-square&logo=google)](https://ai.google.dev/)
+[![Groq](https://img.shields.io/badge/Groq-GPT_OSS_20B-F55036?style=flat-square)](https://groq.com/)
 [![Ollama Cloud](https://img.shields.io/badge/Ollama_Cloud-GPT--OSS-000000?style=flat-square)](https://ollama.com/)
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
@@ -29,7 +29,7 @@ Single LLM calls produce answers that are **good enough** — but rarely **great
 
 ## The Solution
 
-Beatle runs your prompt through a **structured debate pipeline** with 5 specialized agents across **3 different LLM providers**, eliminating bias and forcing depth through adversarial critique.
+Beatle runs your prompt through a **structured debate pipeline** with 5 specialized agents using **Gemini and Groq** by default. The critic challenges the draft, the refiner revises it, and the judge estimates how well it meets the rubric.
 
 <div align="center">
 <img src="docs/results-dark.png" alt="Beatle — Side-by-side comparison" width="100%" />
@@ -48,24 +48,24 @@ User Prompt
          ▼
 ┌──────────────────┐
 │     Proposer      │ → Expert-level first draft
-│  (Ollama Cloud)   │   Exhaustive depth, real specifics, structured with headings
+│  (Groq GPT-OSS)   │   Exhaustive depth, real specifics, structured with headings
 └────────┬─────────┘
          ▼
-   ┌─────────────────── DEBATE LOOP (max 3 rounds) ──────────────────┐
+   ┌─────────────────── DEBATE LOOP (max 2 rounds) ──────────────────┐
    │                                                                  │
    │  ┌──────────────────┐                                           │
    │  │      Critic       │ → Brutally finds the 3 worst flaws       │
-   │  │  (Groq / Llama)   │   Names exact errors, quotes sections    │
+   │  │  (Gemini Flash)   │   Names exact errors, quotes sections    │
    │  └────────┬─────────┘                                           │
    │           ▼                                                      │
    │  ┌──────────────────┐                                           │
    │  │      Refiner      │ → Surgical fixes, zero collateral damage │
-   │  │  (Ollama Cloud)   │   Only ADDS content — never removes      │
+   │  │  (Groq GPT-OSS)   │   Only ADDS content — never removes      │
    │  └────────┬─────────┘                                           │
    │           ▼                                                      │
    │  ┌──────────────────┐                                           │
    │  │      Judge        │ → Harsh, calibrated scoring              │
-   │  │  (Groq / Llama)   │   "Pretty good" = 0.65, not 0.8         │
+   │  │  (Gemini Flash)   │   "Pretty good" = 0.65, not 0.8         │
    │  └────────┬─────────┘                                           │
    │           │                                                      │
    │     Stop if: passed ✓  OR  round ≥ 3  OR  Δscore < 0.05       │
@@ -75,23 +75,20 @@ User Prompt
    Side-by-side: Direct Answer vs Refined Answer
 ```
 
-## Why 3 Different Providers?
+## Provider preferences
 
-Using a **single model** for all agents causes **groupthink** — the critic won't aggressively challenge what the proposer wrote because they share the same biases. Beatle uses three model families to break this:
+| Task | Provider | Model |
+|---|---|---|
+| Direct answer, proposal and revision | Groq | `openai/gpt-oss-20b` |
+| Intent, critique and scoring | Gemini | `gemini-3.5-flash-lite` |
 
-| Agent | Provider | Model | Role |
-|-------|----------|-------|------|
-| Intent Extractor | **Gemini** | `gemini-3-flash-preview` | Fast, precise classification + rubric building |
-| Proposer | **Ollama Cloud** | `gpt-oss:20b-cloud` | Strong open-source generation for detailed drafts |
-| Critic | **Groq** | `llama-3.3-70b-versatile` | Ultra-fast analysis from a different model family |
-| Refiner | **Ollama Cloud** | `gpt-oss:20b-cloud` | Consistent revisions with the same generation model |
-| Judge | **Groq** | `llama-3.3-70b-versatile` | Unbiased scoring from a third model family |
-
-**Every agent's provider and model is configurable** in a single file (`backend/config.py`).
+Ollama Cloud is optional. Provider selection is a preference. If a provider
+is unavailable before the first chunk, another enabled provider may receive
+the same prompt. A model score is an estimate, not a factual guarantee.
 
 ## Features
 
-- 🔄 **Multi-round debate loop** — Up to 3 rounds of critique → revision → scoring
+- 🔄 **Multi-round debate loop** — Up to 2 rounds of critique → revision → scoring
 - 📊 **Side-by-side comparison** — Direct answer vs debate-refined answer
 - 🎯 **Hyper-specific rubrics** — Testable criteria, not vague adjectives
 - ⚡ **Real-time streaming** — Watch the pipeline work via Server-Sent Events
@@ -119,7 +116,7 @@ Using a **single model** for all agents causes **groupthink** — the critic won
 
 - Python 3.11+
 - Node.js 18+
-- API keys for [Gemini](https://ai.google.dev/), [Groq](https://console.groq.com/), and [Ollama Cloud](https://ollama.com/settings/keys)
+- API keys for [Gemini](https://ai.google.dev/), [Groq](https://console.groq.com/), and optionally [Ollama Cloud](https://ollama.com/settings/keys)
 - Optional [Supabase](https://supabase.com/) project for private deployments
 
 ### 1. Clone & Setup Backend
@@ -141,13 +138,14 @@ pip install -r requirements.txt
 Create `backend/.env` with your keys:
 
 ```env
-# Gemini (Intent Extractor)
+BEATLE_PROVIDERS=gemini,groq
+# Gemini (intent, critic and judge)
 GEMINI_KEY_1=your_gemini_api_key
 
-# Groq (Critic + Judge)
+# Groq (direct answer, proposer and refiner)
 GROQ_KEY_1=your_groq_api_key
 
-# Ollama Cloud (Proposer + Refiner)
+# Optional Ollama Cloud
 OLLAMA_KEY_1=your_ollama_cloud_api_key
 
 # Supabase
@@ -189,22 +187,24 @@ Open [http://localhost:3000](http://localhost:3000) — you're live!
 
 ## Configuration
 
-All agent models, providers, and pipeline settings live in **`backend/config.py`**:
+Choose only zero-billing projects. Check [Gemini quotas](https://aistudio.google.com/rate-limit),
+[Groq limits](https://console.groq.com/docs/rate-limits) and [Ollama pricing](https://ollama.com/pricing)
+before enabling a provider. The app cannot verify billing. Set BEATLE_PROVIDERS
+on the backend and mirror its list in NEXT_PUBLIC_BEATLE_PROVIDERS at frontend
+build time. Empty backend configuration disables normal cloud traffic.
 
-```python
-# Swap any agent's provider and model in one line:
-"proposer": AgentConfig(
-    model="gpt-oss:20b-cloud",   # ← change model
-    provider="ollama",            # ← change provider
-    env_var="OLLAMA_KEY_1",       # ← change API key
-),
-```
+For a hosted connection set BEATLE_BACKEND_URL and BEATLE_PROXY_TOKEN on
+the Next.js server. The latter must match the private backend secret. A
+private Space also requires a narrowly scoped BEATLE_SPACE_READ_TOKEN on
+the Next.js server. Never use the deployment token here. Keep the live
+switch off until quotas and database permissions have been verified.
+See [backend operations](backend/README.md) for limits and private checks.
 
 ### Pipeline Tuning
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `MAX_ROUNDS` | 3 | Maximum critique-revision rounds |
+| `MAX_ROUNDS` | 2 | Maximum critique-revision rounds |
 | `PASS_THRESHOLD` | 0.75 | Judge score needed to stop early |
 | `MIN_SCORE_DELTA` | 0.05 | Stop if improvement drops below this |
 
@@ -214,6 +214,7 @@ All agent models, providers, and pipeline settings live in **`backend/config.py`
 |--------|-------|-------------|
 | `POST` | `/api/run` | Start pipeline, returns `session_id` |
 | `GET` | `/api/stream/{session_id}` | SSE stream: `stage`, `round`, `done`, `rate_limit` events |
+| `DELETE` | `/api/stream/{session_id}` | Stop your own active debate |
 | `GET` | `/api/history` | Private operator access only, off by default |
 | `POST` | `/api/feedback` | Submit thumbs up/down per panel |
 
