@@ -2,22 +2,22 @@
 
 import { useState, useRef, useEffect } from "react";
 
-interface PromptInputProps {
-  onSubmit: (prompt: string) => void;
-  isLoading: boolean;
-  turnCount?: number;
-}
-
-export default function PromptInput({ onSubmit, isLoading, turnCount = 0 }: PromptInputProps) {
-  const [prompt, setPrompt] = useState("");
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
   const placeholders = [
     "Build a secure login flow",
     "Explain quantum computing simply",
     "Write a Python script for web scraping",
     "Design a database schema for an e-commerce app",
   ];
+
+interface PromptInputProps {
+  onSubmit: (prompt: string) => void;
+  isLoading: boolean;
+}
+
+export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
+  const [prompt, setPrompt] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
   const [placeholder, setPlaceholder] = useState("");
   const [phIndex, setPhIndex] = useState(0);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -36,7 +36,7 @@ export default function PromptInput({ onSubmit, isLoading, turnCount = 0 }: Prom
     
     const timeout = setTimeout(() => {
       if (!isDeleting && charIndex === currentWord.length) {
-        setTimeout(() => setIsDeleting(true), 2500);
+        setIsDeleting(true);
       } else if (isDeleting && charIndex === 0) {
         setIsDeleting(false);
         setPhIndex((prev) => (prev + 1) % placeholders.length);
@@ -44,10 +44,10 @@ export default function PromptInput({ onSubmit, isLoading, turnCount = 0 }: Prom
         setPlaceholder(currentWord.substring(0, charIndex + (isDeleting ? -1 : 1)));
         setCharIndex(charIndex + (isDeleting ? -1 : 1));
       }
-    }, typingSpeed);
+    }, !isDeleting && charIndex === currentWord.length ? 2500 : typingSpeed);
 
     return () => clearTimeout(timeout);
-  }, [charIndex, isDeleting, phIndex, placeholders]);
+  }, [charIndex, isDeleting, phIndex]);
 
   const handleSubmit = () => {
     if (prompt.trim() && !isLoading) {
@@ -77,6 +77,7 @@ export default function PromptInput({ onSubmit, isLoading, turnCount = 0 }: Prom
       <textarea
         ref={textareaRef}
         id="prompt-input"
+        maxLength={2000}
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
         onKeyDown={handleKeyDown}
