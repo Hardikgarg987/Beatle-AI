@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!requirements.txt
+!main.py
+!config.py
+!pipeline/*.py
+!pipeline/agents/*.py
+!pipeline/utils/*.py
+!db/*.py

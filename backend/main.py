@@ -6,18 +6,14 @@ import os
 import uuid
 import json
 import asyncio
-from typing import Optional
-from pathlib import Path
+import logging
+import secrets
 
-is_local = os.getenv("ENVIRONMENT", "local").lower() != "production"
-if is_local:
-    LOGS_DIR = Path("pipeline_logs")
-    LOGS_DIR.mkdir(exist_ok=True)
+logger = logging.getLogger("beatle")
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from dotenv import load_dotenv
 from sse_starlette.sse import EventSourceResponse
 
 from config import CORS_ORIGINS, SERVER_HOST, SERVER_PORT
@@ -25,7 +21,6 @@ from pipeline.orchestrator import run_pipeline
 from pipeline.models import PipelineState
 from db.supabase_client import supabase
 
-load_dotenv()
 
 # ── FastAPI App ──────────────────────────────────────────────────────
 app = FastAPI(
@@ -70,7 +65,7 @@ class FeedbackRequest(BaseModel):
 async def api_run(req: RunRequest):
     """
     Start the debate pipeline.
-    Returns session_id + direct (single-model) answer immediately.
+    Returns a session ID. Both answers stream over SSE.
     The refined answer streams via /api/stream/{session_id}.
     """
     session_id = str(uuid.uuid4())
@@ -87,17 +82,7 @@ async def api_run(req: RunRequest):
         else:
             payload = str(data)
             
-        if is_local:
-            try:
-                log_file = LOGS_DIR / f"{session_id}.log"
-                with open(log_file, "a", encoding="utf-8") as f:
-                    if event_type == "stage":
-                        f.write(f"\n\n=== {data} ===\n")
-                    elif event_type == "chunk" and isinstance(data, dict) and "text" in data:
-                        f.write(data["text"])
-            except Exception:
-                pass
-                
+        # Keep the comparison and audit trail in the stream, never on disk.
         await queue.put({"event": event_type, "data": payload})
 
     asyncio.create_task(_run_pipeline_task(session_id, req.prompt, req.agent_providers, stream_callback, req.conversation_history))
@@ -109,12 +94,8 @@ async def _run_pipeline_task(session_id: str, prompt: str, agent_providers: dict
     """Background task: runs the full debate pipeline and streams events."""
     from pipeline.orchestrator import RateLimitError, run_pipeline
     from pipeline.utils.api_clients import generate_stream
-    from db.supabase_client import supabase
 
     try:
-        print(f"\n[DEBUG] ===== NEW PIPELINE REQUEST =====")
-        print(f"[DEBUG] Received agent_providers from frontend: {agent_providers}")
-        print(f"[DEBUG] =====================================\n")
         # 1. Generate Direct Answer first and stream it
         direct_answer = ""
         # Build history-augmented prompt for the direct answer
@@ -136,47 +117,52 @@ async def _run_pipeline_task(session_id: str, prompt: str, agent_providers: dict
                 raise RateLimitError("Rate limit hit generating direct answer.")
             raise
 
-        try:
-            supabase.table("sessions").insert({
-                "id": session_id,
-                "user_prompt": prompt,
-                "direct_answer": direct_answer,
-            }).execute()
-        except Exception:
-            pass
+        if supabase is not None:
+            try:
+                supabase.table("sessions").insert({
+                    "id": session_id,
+                    "user_prompt": prompt,
+                    "direct_answer": direct_answer,
+                }).execute()
+            except Exception:
+                logger.warning("Session insert failed")
 
         # 2. Run the debate pipeline
-        final_state = await run_pipeline(prompt, stream_callback, agent_providers=agent_providers, conversation_history=conversation_history)
+        final_state = await run_pipeline(
+            prompt, stream_callback, agent_providers=agent_providers,
+            conversation_history=conversation_history, session_id=session_id,
+        )
 
         # Persist final results to Supabase
-        try:
-            supabase.table("sessions").update({
-                "final_answer": final_state.current_answer,
-                "task_type": final_state.task_type,
-                "difficulty": final_state.difficulty,
-                "rounds_used": final_state.round,
-                "final_score": final_state.score,
-                "passed": final_state.passed,
-            }).eq("id", session_id).execute()
-        except Exception:
-            pass
+        if supabase is not None:
+            try:
+                supabase.table("sessions").update({
+                    "final_answer": final_state.current_answer,
+                    "task_type": final_state.task_type,
+                    "difficulty": final_state.difficulty,
+                    "rounds_used": final_state.round,
+                    "final_score": final_state.score,
+                    "passed": final_state.passed,
+                }).eq("id", session_id).execute()
+            except Exception:
+                logger.warning("Session update failed")
 
     except RateLimitError as e:
         await stream_callback("rate_limit", {
-            "message": str(e),
+            "message": "Provider limit reached. Please try again later.",
             "type": "rate_limit",
         })
     except Exception as e:
         error_msg = str(e)
-        print(f"[DEBUG] Pipeline exception for session {session_id}: {type(e).__name__} - {error_msg}")
+        logger.warning("Pipeline request failed")
         if "ratelimiterror" in type(e).__name__.lower() or any(kw in error_msg.lower() for kw in ["429", "quota", "resource_exhausted"]):
             await stream_callback("rate_limit", {
-                "message": f"API rate limit exceeded. ({type(e).__name__}: {error_msg})",
+                "message": "Provider limit reached. Please try again later.",
                 "type": "rate_limit",
             })
         else:
             await stream_callback("pipeline_error", {
-                "message": f"Pipeline failed ({type(e).__name__}): {error_msg}",
+                "message": "The pipeline could not finish. Please try again.",
             })
     finally:
         # Signal stream end
@@ -206,11 +192,14 @@ async def api_stream(session_id: str):
     return EventSourceResponse(event_generator())
 
 
-@app.get("/api/history")
-async def api_history():
-    """
-    Fetch past prompt sessions.
-    """
+@app.get("/api/history", include_in_schema=False)
+async def api_history(authorization: str = Header(default="")):
+    """Operator-only history. Never forward this token to the browser."""
+    token = os.getenv("BEATLE_HISTORY_TOKEN", "")
+    if supabase is None or len(token) < 32:
+        raise HTTPException(status_code=404, detail="History disabled")
+    if not secrets.compare_digest(authorization.encode(), ("Bearer " + token).encode()):
+        raise HTTPException(status_code=403, detail="Access denied")
     try:
         result = (
             supabase.table("sessions")
@@ -221,7 +210,7 @@ async def api_history():
         )
         return result.data
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=503, detail="History unavailable") from None
 
 
 @app.post("/api/feedback")
@@ -229,15 +218,16 @@ async def api_feedback(req: FeedbackRequest):
     """
     Submit thumbs up/down on left vs right panel.
     """
+    if supabase is None:
+        raise HTTPException(status_code=503, detail="Feedback storage disabled")
     try:
         supabase.table("feedback").insert({
             "session_id": req.session_id,
             "panel": req.panel,
             "rating": req.rating,
         }).execute()
-    except Exception as e:
-        print(f"Failed to record feedback to db: {e}")
-        # We catch DB failures so the UI buttons still respond nicely in local dev
+    except Exception:
+        raise HTTPException(status_code=503, detail="Feedback unavailable") from None
     return {"status": "ok"}
 
 

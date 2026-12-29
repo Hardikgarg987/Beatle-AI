@@ -16,6 +16,7 @@ CREATE TABLE sessions (
     passed          BOOLEAN,
     created_at      TIMESTAMP DEFAULT NOW()
 );
+ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
 
 -- Rounds table (one row per round per session)
 CREATE TABLE rounds (
@@ -27,6 +28,7 @@ CREATE TABLE rounds (
     score       FLOAT,
     created_at  TIMESTAMP DEFAULT NOW()
 );
+ALTER TABLE rounds ENABLE ROW LEVEL SECURITY;
 
 -- Feedback table
 CREATE TABLE feedback (
@@ -36,3 +38,4 @@ CREATE TABLE feedback (
     rating      TEXT,     -- 'up' or 'down'
     created_at  TIMESTAMP DEFAULT NOW()
 );
+ALTER TABLE feedback ENABLE ROW LEVEL SECURITY;

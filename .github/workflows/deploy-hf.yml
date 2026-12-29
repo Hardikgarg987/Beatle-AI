@@ -1,32 +1,39 @@
-name: Sync Backend to Hugging Face Space
-
+name: Update private Beatle Space
 on:
-  push:
-    branches:
-      - main
-    # Only run this workflow when files inside the backend folder change
-    paths:
-      - 'backend/**'
-  # Allow manual trigger from the GitHub Actions tab
   workflow_dispatch:
-
+permissions:
+  contents: read
+concurrency: beatle-space
 jobs:
-  sync-to-hub:
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Hardikgarg987/Beatle'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v6
         with:
-          fetch-depth: 0 # Need all history for subtree split
-
-      - name: Push backend folder to Hugging Face Spaces
+          persist-credentials: false
+      - name: Verify deployment files
+        run: |
+          git ls-tree -r --name-only HEAD:backend | diff -u .github/space-files.txt -
+          test -z "$(git ls-tree -r HEAD:backend | grep -v '^100644 ' || true)"
+          docker build -t beatle-check backend
+          docker run --rm --network=none -v "$PWD/backend/test_privacy.py:/app/test_privacy.py:ro" beatle-check python -B -m unittest test_privacy
+      - name: Publish the approved tree without rewriting history
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
-          git config --global user.email "action@github.com"
-          git config --global user.name "GitHub Action"
-          
-          # Create a clean branch containing ONLY the backend folder
-          git subtree split --prefix backend -b deploy-backend
-          
-          # Force push to overwrite whatever default files Hugging Face created 
-          git push -f https://hardikgarg987:$HF_TOKEN@huggingface.co/spaces/hardikgarg987/Beatle-api deploy-backend:main
+          set -euo pipefail
+          api=https://huggingface.co/api/spaces/hardikgarg987/Beatle-api
+          target=https://huggingface.co/spaces/hardikgarg987/Beatle-api
+          curl -fsS -H "Authorization: Bearer $HF_TOKEN" "$api" | jq -e '.private == true' >/dev/null
+          auth=$(printf 'hardikgarg987:%s' "$HF_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://huggingface.co/.extraheader
+          export GIT_CONFIG_VALUE_0="Authorization: Basic $auth"
+          git fetch --no-tags "$target" refs/heads/main
+          if [ "$(git rev-parse FETCH_HEAD^{tree})" = "$(git rev-parse HEAD:backend)" ]; then exit 0; fi
+          git config user.name 'Hardik Garg'
+          git config user.email '157042677+Hardikgarg987@users.noreply.github.com'
+          commit=$(git commit-tree HEAD:backend -p FETCH_HEAD -m "Deploy Beatle backend from $GITHUB_SHA")
+          git push "$target" "$commit:refs/heads/main"

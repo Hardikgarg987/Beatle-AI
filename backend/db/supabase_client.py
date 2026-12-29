@@ -1,15 +1,17 @@
-"""
-Supabase client — initialized from environment variables.
-"""
-
+"""Optional server-side persistence. Normal demo runs need no database."""
 import os
-from supabase import create_client, Client
+
 from dotenv import load_dotenv
 from config import SUPABASE_URL_VAR, SUPABASE_KEY_VAR
 
 load_dotenv()
 
-_url: str = os.getenv(SUPABASE_URL_VAR, "")
-_key: str = os.getenv(SUPABASE_KEY_VAR, "")
 
-supabase: Client = create_client(_url, _key)
+def make_client():
+    if os.getenv("BEATLE_PERSIST", "").lower() != "true":
+        return None
+    from supabase import create_client
+    return create_client(os.environ[SUPABASE_URL_VAR], os.environ[SUPABASE_KEY_VAR])
+
+
+supabase = make_client()

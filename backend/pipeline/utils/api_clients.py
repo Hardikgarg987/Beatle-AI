@@ -149,7 +149,6 @@ async def generate_stream(agent_name: str, prompt: str, provider_override: str =
         model = cfg.model
         env_var = cfg.env_var
 
-    print(f"[DEBUG] generate_stream: agent='{agent_name}', override='{provider_override}' -> provider='{provider}', model='{model}', key='{env_var}'")
 
     import asyncio
     
@@ -178,7 +177,6 @@ async def generate_stream(agent_name: str, prompt: str, provider_override: str =
                 raise
                 
             delay = base_delay * (2 ** attempt)
-            print(f"[DEBUG] API error from {provider} (attempt {attempt + 1}/{max_retries}): {e}. Retrying in {delay}s...")
             await asyncio.sleep(delay)
 
 

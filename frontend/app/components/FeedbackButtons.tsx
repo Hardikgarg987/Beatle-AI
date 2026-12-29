@@ -12,6 +12,7 @@ export default function FeedbackButtons({
   panel,
 }: FeedbackButtonsProps) {
   const [selected, setSelected] = useState<"up" | "down" | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const [sending, setSending] = useState(false);
 
   const submitFeedback = async (rating: "up" | "down") => {
@@ -30,13 +31,17 @@ export default function FeedbackButtons({
       });
       if (res.ok) {
         setSelected(rating);
+      } else {
+        setUnavailable(true);
       }
     } catch {
-      // silently fail
+      setUnavailable(true);
     } finally {
       setSending(false);
     }
   };
+
+  if (unavailable) return <span role="status">Feedback unavailable. Your vote was not saved.</span>;
 
   return (
     <div id={`feedback-${panel}`} className="flex items-center gap-2">

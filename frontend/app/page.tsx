@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import ThemeToggle from "./components/ThemeToggle";
+import { liveEnabled } from "./availability";
 import PromptInput from "./components/PromptInput";
 import { StageInfo, PipelineResult } from "./components/RefinedPanel";
 import PipelineVisualizer from "./components/PipelineVisualizer";
@@ -522,11 +523,17 @@ export default function Home() {
           padding: "0 10% 16px 10%",
         }}
       >
-        <PromptInput
-          onSubmit={handleSubmit}
-          isLoading={isLoading}
-          turnCount={conversationHistory.length / 2}
-        />
+        {liveEnabled ? (
+          <PromptInput
+            onSubmit={handleSubmit}
+            isLoading={isLoading}
+            turnCount={conversationHistory.length / 2}
+          />
+        ) : (
+          <p role="status" className="rounded-xl border p-4 text-center text-sm">
+            Live debates are paused for maintenance. Prompt submission is disabled.
+          </p>
+        )}
       </div>
     </main>
   );

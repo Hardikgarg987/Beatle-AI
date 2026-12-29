@@ -16,3 +16,14 @@ frontend/out/
 # General
 .DS_Store
 Thumbs.db
+
+# Runtime data at every depth
+__pycache__/
+*.py[cod]
+pipeline_logs/
+*.log
+.env
+.env.*
+!.env.example
+*.pem
+*.key

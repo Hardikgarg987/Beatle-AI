@@ -99,7 +99,7 @@ Using a **single model** for all agents causes **groupthink** — the critic won
 - 📋 **Pipeline logs** — Collapsible panel with stage timeline and round-by-round details
 - 🔌 **Swappable providers** — Change any agent's model in one line of config
 - 👍 **Feedback system** — Thumbs up/down tracked per session
-- 🗄️ **Session persistence** — Full audit trail stored in Supabase
+- 🗄️ **Session persistence** — Optional server-side storage, disabled by default
 
 ## Tech Stack
 
@@ -120,7 +120,7 @@ Using a **single model** for all agents causes **groupthink** — the critic won
 - Python 3.11+
 - Node.js 18+
 - API keys for [Gemini](https://ai.google.dev/), [Groq](https://console.groq.com/), and [Ollama Cloud](https://ollama.com/settings/keys)
-- A [Supabase](https://supabase.com/) project (free tier works)
+- Optional [Supabase](https://supabase.com/) project for private deployments
 
 ### 1. Clone & Setup Backend
 
@@ -152,12 +152,23 @@ OLLAMA_KEY_1=your_ollama_cloud_api_key
 
 # Supabase
 SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_KEY=your_supabase_anon_key
+BEATLE_PERSIST=false
+SUPABASE_KEY=
 ```
 
 ### 3. Setup Database
 
-Run `backend/db/schema.sql` in your Supabase SQL editor.
+Skip this step for the default demo. It streams both answers and the audit trail
+without saving them to disk or Supabase. Prompts still go to selected model
+providers. Avoid confidential inputs.
+
+For a trusted private deployment, review and apply `backend/db/schema.sql` to a fresh
+database. Use a server-only Supabase key with the required database permissions
+and set `BEATLE_PERSIST=true` to store prompts, answers, rounds and feedback.
+Existing databases need their own review of access grants, row-level policies
+and retention. No schema changes are applied automatically.
+Operator history also requires a separate random `BEATLE_HISTORY_TOKEN` of
+at least 32 characters, passed as a bearer token. Keep both keys off the client.
 
 ### 4. Start Backend
 
@@ -201,9 +212,9 @@ All agent models, providers, and pipeline settings live in **`backend/config.py`
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| `POST` | `/api/run` | Start pipeline, returns `session_id` + `direct_answer` |
+| `POST` | `/api/run` | Start pipeline, returns `session_id` |
 | `GET` | `/api/stream/{session_id}` | SSE stream: `stage`, `round`, `done`, `rate_limit` events |
-| `GET` | `/api/history` | Fetch past sessions |
+| `GET` | `/api/history` | Private operator access only, off by default |
 | `POST` | `/api/feedback` | Submit thumbs up/down per panel |
 
 ## Project Structure
@@ -274,3 +285,11 @@ MIT — use it, fork it, ship it.
 [Report Bug](https://github.com/Hardikgarg987/Beatle/issues) · [Request Feature](https://github.com/Hardikgarg987/Beatle/issues)
 
 </div>
+
+### Private maintenance
+
+Production builds pause live submissions and all three proxies by default.
+Development mode keeps the local app usable. To resume an approved release,
+set NEXT_PUBLIC_BEATLE_LIVE=true at build time and rebuild after verifying
+that the backend is ready. This flag is public and must never contain a key.
+The private Space receives updates only by manual workflow dispatch from main.

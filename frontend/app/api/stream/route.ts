@@ -1,3 +1,4 @@
+import { liveEnabled } from "../../availability";
 import { NextRequest } from "next/server";
 
 /**
@@ -5,6 +6,9 @@ import { NextRequest } from "next/server";
  * SSE proxy to FastAPI backend — pipes live stage updates to the client.
  */
 export async function GET(req: NextRequest) {
+  if (!liveEnabled) {
+    return Response.json({ detail: "Live requests are paused for maintenance." }, { status: 503 });
+  }
   const sessionId = req.nextUrl.searchParams.get("sessionId");
 
   if (!sessionId) {

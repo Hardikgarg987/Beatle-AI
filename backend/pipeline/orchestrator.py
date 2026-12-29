@@ -21,7 +21,7 @@ def _is_rate_limit(exc: Exception) -> bool:
     return any(kw in msg for kw in ["429", "resource_exhausted", "quota", "rate limit", "rate_limit"])
 
 
-async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[str, str] = None, conversation_history: list[dict] = None) -> PipelineState:
+async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[str, str] = None, conversation_history: list[dict] = None, session_id: str | None = None) -> PipelineState:
     """
     Execute the full debate pipeline.
 
@@ -120,7 +120,8 @@ async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[
         )
 
         # Save round to Supabase
-        await _save_round(state, round_num, critique_result)
+        if supabase is not None and session_id:
+            await _save_round(state, round_num, critique_result, session_id)
 
         # Send round summary via SSE
         await stream_callback("round", {
@@ -147,11 +148,11 @@ async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[
     return state
 
 
-async def _save_round(state: PipelineState, round_num: int, critique_result):
+async def _save_round(state: PipelineState, round_num: int, critique_result, session_id: str):
     """Persist round data to Supabase (best-effort)."""
     try:
         supabase.table("rounds").insert({
-            "session_id": None,  # Will be linked by the caller in main.py
+            "session_id": session_id,
             "round_num": round_num,
             "draft": state.current_answer,
             "critique": json.dumps({

@@ -1,3 +1,4 @@
+import { liveEnabled } from "../../availability";
 import { NextRequest, NextResponse } from "next/server";
 
 /**
@@ -6,6 +7,9 @@ import { NextRequest, NextResponse } from "next/server";
  * Returns { session_id, direct_answer }.
  */
 export async function POST(req: NextRequest) {
+  if (!liveEnabled) {
+    return Response.json({ detail: "Live requests are paused for maintenance." }, { status: 503 });
+  }
   try {
     const body = await req.json();
 
