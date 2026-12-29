@@ -1,0 +1,671 @@
+.lab {
+  --paper: #f7f8f5;
+  --surface: #fff;
+  --line: #dfe3de;
+  --ink: #172620;
+  --muted: #59655f;
+  --fine: #e8ebe6;
+  --mint: #f0faf5;
+  --fern: #116749;
+  --gold: #ffdf80;
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100dvh;
+  font-family: var(--font-geist-sans), sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+[data-theme="dark"] .lab {
+  --paper: #101714;
+  --surface: #19231f;
+  --line: #34423b;
+  --ink: #f5f6ee;
+  --muted: #b1bdb6;
+  --fine: #35433c;
+  --mint: #152f27;
+  --fern: #89e7b9;
+  --gold: #efc765;
+}
+.lab * {
+  box-sizing: border-box;
+}
+.lab button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: box-shadow 0.15s;
+}
+.lab button:focus-visible {
+  outline: 3px solid #3284dd;
+  outline-offset: 3px;
+}
+.lab svg {
+  flex-shrink: 0;
+}
+.lab .shell {
+  width: min(1120px, 90%);
+  margin-inline: auto;
+}
+.lab .top {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.lab .topIn {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 74px;
+}
+.lab .wordmark {
+  font-size: 26px;
+  letter-spacing: -1.35px;
+  font-weight: 760;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.lab nav {
+  display: flex;
+  padding: 4px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.lab nav button {
+  min-width: 92px;
+  height: 34px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--muted);
+  border-radius: 9px;
+}
+.lab nav button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #192f2126;
+}
+.lab .utility {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 20px;
+}
+.lab .utility .help {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  min-height: 40px;
+}
+.lab .utility .help:hover,
+.lab nav button:hover {
+  color: var(--ink);
+}
+.lab .utility button:last-child {
+  background: var(--surface) !important;
+  border-color: var(--line) !important;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+}
+.lab .utility button:last-child svg {
+  stroke: var(--ink);
+  width: 18px;
+  height: 18px;
+}
+.lab .content {
+  padding: 32px 0 24px;
+}
+.lab .question {
+  position: relative;
+  isolation: isolate;
+  padding: 30px 38px;
+  overflow: hidden;
+  color: #172923;
+  background: linear-gradient(110deg, #ffe694, var(--gold) 75%);
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 1px #b87d1120;
+}
+.lab .flight {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 42%;
+  z-index: -1;
+}
+.lab .exampleRow,
+.lab .actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lab .exampleRow {
+  gap: 15px;
+  font-size: 13px;
+  color: #605029;
+  font-weight: 500;
+}
+.lab .choose,
+.lab .circle {
+  border-radius: 100px;
+  border: 1px solid #7258144a;
+  background: #fff8dc45;
+  color: #172923;
+}
+.lab .choose {
+  height: 32px;
+  padding: 0 13px;
+  font-size: 13px;
+  font-weight: 620;
+}
+.lab .circle {
+  width: 40px;
+  height: 40px;
+}
+.lab .choose:hover,
+.lab .circle:hover {
+  background: #fff5ce;
+}
+.lab h1 {
+  font-size: clamp(30px, 3vw, 40px);
+  font-weight: 650;
+  line-height: 1.14;
+  letter-spacing: -0.043em;
+  margin: 19px 0 24px;
+  width: 61%;
+  text-wrap: balance;
+}
+.lab .primary {
+  background: #182923;
+  color: #fff;
+  font-weight: 580;
+  font-size: 14px;
+  padding: 0 20px;
+  height: 43px;
+  border-radius: 100px;
+  gap: 10px;
+  margin-right: 5px;
+}
+.lab .primary:hover {
+  background: #2c4940;
+}
+.lab .journey {
+  margin: 29px 0 25px;
+}
+.lab .sectionTitle,
+.lab .answerHead,
+.lab .change,
+.lab .rubric {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.lab h2 {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.034em;
+  line-height: 1.3;
+}
+.lab .sectionTitle > span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.lab .steps {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3.6%;
+  margin-top: 15px;
+}
+.lab .steps button {
+  font-size: 15px;
+  font-weight: 570;
+  letter-spacing: -0.02em;
+  height: 66px;
+  background: var(--surface);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  position: relative;
+  gap: 11px;
+  box-shadow: 0 2px 3px #132e1c04;
+}
+.lab .steps button:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  top: 50%;
+  left: 100%;
+  width: 24%;
+  border-top: 2px dotted #abb6ae;
+}
+.lab .steps button:hover,
+.lab .steps button[aria-expanded="true"] {
+  border-color: var(--fern);
+  box-shadow: 0 0 0 1px var(--fern);
+}
+.lab .agentIcon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: #e0edff;
+  color: #235894;
+}
+.lab .steps button:nth-child(2) .agentIcon {
+  background: #eee7ff;
+  color: #6b43af;
+}
+.lab .steps button:nth-child(3) .agentIcon {
+  background: #ffe5d5;
+  color: #a34a1c;
+}
+.lab .steps button:nth-child(4) .agentIcon {
+  background: #d9f4e9;
+  color: #137057;
+}
+.lab .steps button:nth-child(5) .agentIcon {
+  background: #fff1c6;
+  color: #85560e;
+}
+.lab .note {
+  background: var(--surface);
+  margin-top: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.lab .note p,
+.lab .change p {
+  color: var(--muted);
+  margin-top: 4px;
+}
+.lab .note > button,
+.lab .modal .sectionTitle button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--paper);
+  flex-shrink: 0;
+}
+.lab .comparison {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.lab .answer {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.lab .answerHead {
+  height: 67px;
+  padding: 0 24px;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--fine);
+}
+.lab .answerHead > svg {
+  color: var(--muted);
+}
+.lab .answerHead h2 {
+  font-size: 18px;
+}
+.lab .improved {
+  border-color: color-mix(in srgb, var(--fern) 27%, var(--surface));
+}
+.lab .improved .answerHead {
+  background: var(--mint);
+  color: var(--fern);
+}
+.lab .improved .answerHead > svg {
+  color: inherit;
+}
+.lab .copy {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 9px;
+  margin-right: -7px;
+  position: relative;
+}
+.lab .copy span {
+  position: absolute;
+  right: 100%;
+  background: var(--surface);
+  white-space: nowrap;
+  border-radius: 5px;
+  padding: 4px;
+}
+.lab .copy span:empty {
+  display: none;
+}
+.lab .copy:hover,
+.lab .option:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+.lab .prose {
+  padding: 21px 25px 25px;
+  font-size: 16px;
+  line-height: 1.68;
+  color: color-mix(in srgb, var(--ink) 85%, var(--muted));
+  letter-spacing: -0.01em;
+}
+.lab .prose p + p {
+  margin-top: 14px;
+}
+.lab .prose strong {
+  color: var(--ink);
+  font-weight: 630;
+}
+.lab .change {
+  padding: 24px 3px;
+  font-size: 15px;
+  gap: 24px;
+}
+.lab .change button {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 11px 14px;
+  font-size: 14px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+.lab .change strong {
+  color: var(--fern);
+}
+.lab footer {
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+  padding: 18px 0 4px;
+  border-top: 1px solid var(--line);
+}
+.lab dialog {
+  color: var(--ink);
+  background: var(--surface);
+  margin: auto;
+  width: min(480px, 92%);
+  border: none;
+  padding: 0;
+  border-radius: 20px;
+  max-height: 90dvh;
+  box-shadow: 0 25px 100px #0b251c30;
+}
+.lab dialog::backdrop {
+  background: #07161177;
+  backdrop-filter: blur(4px);
+}
+.lab .modal {
+  padding: 27px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.lab .modal h2 {
+  font-size: 22px;
+}
+.lab .modal .sectionTitle {
+  margin-bottom: 16px;
+}
+.lab .modal p {
+  margin: 14px 0;
+  color: var(--muted);
+}
+.lab .option,
+.lab .rubric {
+  width: 100%;
+  justify-content: space-between;
+  gap: 15px;
+  text-align: left;
+  padding: 14px 4px;
+  border-top: 1px solid var(--line);
+}
+.lab .option b {
+  display: block;
+  color: var(--fern);
+  font-size: 13px;
+}
+.lab .modal .primary {
+  background: var(--gold);
+  color: #172923;
+}
+@media (max-width: 900px) {
+  .lab .steps {
+    gap: 2%;
+  }
+  .lab .steps button {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .lab .steps button:not(:last-child)::after {
+    width: 12%;
+  }
+  .lab .question {
+    padding: 25px;
+  }
+  .lab .answerHead {
+    padding: 0 17px;
+  }
+  .lab .prose {
+    padding: 17px;
+    font-size: 15px;
+  }
+  .lab .utility {
+    gap: 10px;
+  }
+  .lab .utility .help span {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .lab .shell {
+    width: calc(100% - 32px);
+  }
+  .lab .topIn {
+    height: 64px;
+    grid-template-columns: 1fr auto auto;
+    gap: 12px;
+  }
+  .lab .wordmark {
+    font-size: 22px;
+    gap: 3px;
+  }
+  .lab .wordmark svg {
+    width: 27px;
+  }
+  .lab nav button {
+    min-width: 54px;
+    height: 30px;
+    font-size: 13px;
+  }
+  .lab nav svg {
+    display: none;
+  }
+  .lab .utility {
+    gap: 8px;
+  }
+  .lab .utility .help {
+    width: 32px;
+  }
+  .lab .utility button:last-child {
+    width: 33px;
+    height: 33px;
+  }
+  .lab .content {
+    padding: 18px 0;
+  }
+  .lab .question {
+    padding: 20px;
+    border-radius: 18px;
+  }
+  .lab h1 {
+    margin: 19px 0;
+    font-size: clamp(24px, 5.6vw, 31px);
+    width: 100%;
+    text-wrap: pretty;
+  }
+  .lab .flight {
+    width: 112px;
+    right: 0;
+    top: 34px;
+  }
+  .lab .exampleRow {
+    font-size: 12px;
+    gap: 9px;
+  }
+  .lab .primary {
+    padding: 0 15px;
+    font-size: 13px;
+    margin: 0;
+  }
+  .lab .steps {
+    gap: 4px;
+    margin-top: 12px;
+  }
+  .lab .steps button {
+    border-radius: 11px;
+    flex-direction: column;
+    gap: 5px;
+    height: 75px;
+    font-size: clamp(10px, 2.8vw, 13px);
+    letter-spacing: -0.035em;
+  }
+  .lab .agentIcon {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  .lab .steps button:not(:last-child)::after {
+    display: none;
+  }
+  .lab .journey {
+    margin: 21px 0 16px;
+  }
+  .lab h2,
+  .lab .answerHead h2 {
+    font-size: 17px;
+  }
+  .lab .sectionTitle > span {
+    font-size: 11px;
+  }
+  .lab .note {
+    font-size: 14px;
+    padding: 14px;
+    gap: 6px;
+  }
+  .lab .comparison {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .lab .answerHead {
+    height: 55px;
+  }
+  .lab .change {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 13px;
+    font-size: 14px;
+  }
+  .lab .modal {
+    padding: 20px;
+  }
+}
+@media (max-width: 379px) {
+  .lab .exampleRow > span,
+  .lab .sectionTitle > span {
+    display: none;
+  }
+  .lab .topIn {
+    gap: 5px;
+  }
+  .lab .utility {
+    gap: 0;
+  }
+  .lab nav button {
+    min-width: 45px;
+  }
+  .lab .actions {
+    gap: 6px;
+  }
+  .lab .question {
+    padding: 17px;
+  }
+}
+.lab .wordmark span {
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  margin-left: 9px;
+  padding-left: 16px;
+}
+.lab .readSteps {
+  display: flex;
+  gap: 15px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.lab .readSteps button {
+  min-height: 32px;
+  font-weight: 600;
+  color: var(--fern);
+  font-size: 14px;
+  gap: 3px;
+}
+.lab .readSteps button:hover {
+  text-decoration: underline;
+}
+.lab .noteText {
+  flex: 1;
+}
+.lab .utility button:last-child {
+  transition: none !important;
+}
+.lab .utility button:last-child:hover {
+  background: var(--paper) !important;
+}
+@media (max-width: 960px) {
+  .lab .wordmark span {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  .lab .readSteps {
+    gap: 6px;
+  }
+  .lab .readSteps button {
+    font-size: 12px;
+  }
+  .lab .flight {
+    width: 104px;
+    top: 33px;
+  }
+  .lab .exampleRow {
+    gap: 7px;
+  }
+  .lab .exampleRow > span {
+    font-size: 11px;
+  }
+}
+@media (max-width: 350px) {
+  .lab .readSteps {
+    flex-wrap: wrap;
+  }
+  .lab .readSteps button {
+    font-size: 11px;
+  }
+  .lab .note {
+    padding: 11px;
+  }
+}

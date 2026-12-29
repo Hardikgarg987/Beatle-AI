@@ -14,8 +14,8 @@ function subscribe(notify: () => void) {
 export default function ThemeToggle() {
   const theme = useSyncExternalStore(
     subscribe,
-    () => localStorage.getItem("beatle-theme") === "light" ? "light" : "dark",
-    () => "dark"
+    () => localStorage.getItem("beatle-theme") === "dark" ? "dark" : "light",
+    () => "light"
   );
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);

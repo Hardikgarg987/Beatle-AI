@@ -4,7 +4,7 @@
 
 ### Multi-Agent LLM Debate Engine
 
-**Your prompt runs through 5 AI agents — drafted, challenged, revised, and scored.**
+[**Try the interactive demo**](https://beatle.vercel.app) · Compare answers and explore five agent roles without signing in.
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?style=flat-square&logo=fastapi)](https://fastapi.tiangolo.com/)
@@ -15,9 +15,15 @@
 
 ---
 
-<img src="docs/hero-dark.png" alt="Beatle — Landing Page" width="100%" />
+<img src="docs/demo.png" alt="Beatle — Landing Page" width="100%" />
 
 </div>
+
+## Try a debate
+
+Choose a science, programming or writing example. Replay the five stages or select an agent to read its contribution. Compare the answers, copy either version and open the sample score for the rubric.
+
+The default demo uses authored examples stored in the frontend. It sends no prompts and requires no API keys. The separate live workspace stays paused in production until explicitly enabled.
 
 ## The Problem
 
@@ -156,7 +162,7 @@ SUPABASE_KEY=
 
 ### 3. Setup Database
 
-Skip this step for the default demo. It streams both answers and the audit trail
+Skip this step for the demo. The live backend can stream answers and the audit trail
 without saving them to disk or Supabase. Prompts still go to selected model
 providers. Avoid confidential inputs.
 
@@ -261,6 +267,7 @@ beatle/
 │   └── deploy-hf.yml                  # Auto-sync backend to HF Spaces
 │
 └── docs/
+    ├── demo.png
     ├── hero-dark.png
     └── results-dark.png
 ```
