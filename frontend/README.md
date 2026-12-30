@@ -1,36 +1,31 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Beatle frontend
 
-## Getting Started
+Use Node.js 22. Run these commands from `frontend/`.
 
-First, run the development server:
+| Command | Purpose |
+| --- | --- |
+| `npm ci` | Install locked dependencies |
+| `npm run dev` | Start the local development server |
+| `npm run lint -- --max-warnings=0` | Run the same lint check as CI |
+| `npm run build` | Build for production |
+| `npm start` | Serve the production build on port 3000 |
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Open [localhost:3000](http://localhost:3000). Edit [examples.ts](app/examples.ts) to change the sample answers, role notes and scores. Keep each example’s notes in the order defined by the agents array.
+
+## Browser checks
+
+Start the production build with `NEXT_PUBLIC_BEATLE_LIVE` unset. In another terminal, use a Python 3.11 virtual environment from this directory.
+
+```sh
+python -m pip install playwright==1.61.0
+python -m playwright install chromium --only-shell
+python tests/demo.py
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The test checks navigation, replay, theme persistence, mobile widths and demo isolation. The [release workflow](../.github/workflows/release.yml) also checks that production routes reject live requests.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Live mode
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Development enables the [proxy](app/api/proxy.ts) for a [local backend](../docs/local-backend.md). Production requires an explicit build-time opt-in through [availability.ts](app/availability.ts). Keep the public demo on the default settings.
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Use server-only variables `BEATLE_BACKEND_URL` and `BEATLE_PROXY_TOKEN` for a hosted backend. Never put secrets in public variables or commit environment files.
