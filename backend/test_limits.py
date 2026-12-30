@@ -11,7 +11,7 @@ from pipeline.utils import api_clients as api
 TOKEN = "test-" * 8
 
 
-class Limits(unittest.IsolatedAsyncioTestCase):
+class BackendCase(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.enterContext(patch.dict(os.environ, {
             "BEATLE_PROXY_TOKEN": TOKEN, "BEATLE_PROVIDERS": "gemini,groq",
@@ -33,6 +33,8 @@ class Limits(unittest.IsolatedAsyncioTestCase):
         main.starts.clear()
         await asyncio.sleep(0)
 
+
+class Limits(BackendCase):
     async def test_payload_and_access(self):
         for payload in ({"prompt": "  "}, {"prompt": "A"*2001},
                         {"prompt": "x", "agent_providers": {"judge": "unknown"}},

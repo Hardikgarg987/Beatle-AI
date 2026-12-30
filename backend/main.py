@@ -29,6 +29,7 @@ from sse_starlette.sse import EventSourceResponse
 from config import CORS_ORIGINS, SERVER_HOST, SERVER_PORT
 from pipeline.orchestrator import run_pipeline
 from db.supabase_client import supabase
+from db import trial
 
 
 # ── FastAPI App ──────────────────────────────────────────────────────
@@ -39,7 +40,7 @@ async def lifespan(app):
     task = None
     if (os.getenv("SPACE_ID", "").lower() == "hardikgarg987/beatle-api"
             and deadline.isdecimal() and 0 < int(deadline) - time() <= 600
-            and supabase is None):
+            and supabase is None and not os.getenv("BEATLE_INVITE_HASHES")):
         task = asyncio.create_task(private_check(deadline))
     try:
         yield
@@ -113,7 +114,7 @@ def visitor(request: Request):
 
 @app.get("/health")
 async def health():
-    return {"status": "ready", "version": "7.1B", "check": check_result}
+    return {"status": "ready", "version": "7.2B", "check": check_result}
 
 
 @dataclass
@@ -170,7 +171,16 @@ class FeedbackRequest(BaseModel):
 
 
 @app.post("/api/run", response_model=RunResponse)
-async def api_run(req: RunRequest, owner: str = Depends(visitor)):
+async def api_run(req: RunRequest, owner: str = Depends(visitor),
+                  invitation: str = Header(default="", alias="X-Beatle-Invite")):
+    limited = trial.enabled() and not api_clients.check_providers.get()
+    if limited:
+        if supabase is not None or "groq" not in api_clients.available():
+            raise HTTPException(503, "Trial unavailable")
+        if len(req.prompt) > 300 or req.conversation_history:
+            raise HTTPException(422, "One short prompt only")
+        if active_streams:
+            raise HTTPException(429, "Trial busy", headers={"Retry-After": "30"})
     if not api_clients.available():
         raise HTTPException(503, "No enabled provider is configured")
     now = monotonic()
@@ -181,6 +191,8 @@ async def api_run(req: RunRequest, owner: str = Depends(visitor)):
             owners.pop(key)
     if len(active_streams) >= 2 or len(starts) >= 12 or sum(w == owner for _, w in starts) >= 3:
         raise HTTPException(429, "Run limit reached. Try again later.")
+    if limited:
+        await trial.admit(invitation, owner)
     starts.append((now, owner))
     session_id = str(uuid.uuid4())
     item = active_streams[session_id] = Session(owner)
@@ -194,11 +206,14 @@ async def api_run(req: RunRequest, owner: str = Depends(visitor)):
         await item.queue.put({"event": event_type, "data": payload})
 
     async def produce():
+        trial.active.set(limited)
+        if limited:
+            api_clients.budget.set(api_clients.TrialBudget())
         api_clients.calls.set([])
         api_clients.used.set({})
         try:
             async with asyncio.timeout(RUN_SECONDS):
-                await _run_pipeline_task(session_id, req.prompt, req.agent_providers, emit,
+                await _run_pipeline_task(session_id, req.prompt, {} if limited else req.agent_providers, emit,
                                          [t.model_dump() for t in req.conversation_history])
         except TimeoutError:
             while not item.queue.empty():
@@ -223,7 +238,7 @@ async def _run_pipeline_task(session_id: str, prompt: str, agent_providers: dict
         # 1. Generate Direct Answer first and stream it
         direct_answer = ""
         # Build history-augmented prompt for the direct answer
-        direct_prompt = prompt
+        direct_prompt = "Answer briefly in under 100 words.\n" + prompt if trial.active.get() else prompt
         if conversation_history:
             history_lines = []
             for turn in conversation_history[-20:]:  # cap at last 10 turns (20 entries)

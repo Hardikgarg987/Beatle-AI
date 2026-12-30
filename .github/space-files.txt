@@ -9,6 +9,8 @@ db/__init__.py
 db/private_access.sql
 db/schema.sql
 db/supabase_client.py
+db/trial.py
+db/trial.sql
 main.py
 pipeline/__init__.py
 pipeline/agents/__init__.py
@@ -30,3 +32,4 @@ test_json.py
 test_limits.py
 test_ollama.py
 test_privacy.py
+test_trial.py

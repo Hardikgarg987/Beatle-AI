@@ -13,4 +13,5 @@ docker build -t beatle-check backend
 docker run --rm --network=none --read-only --tmpfs /tmp \
   -v "$PWD/backend/test_privacy.py:/app/test_privacy.py:ro" \
   -v "$PWD/backend/test_limits.py:/app/test_limits.py:ro" \
-  beatle-check python -B -m unittest -v test_privacy test_limits
+  -v "$PWD/backend/test_trial.py:/app/test_trial.py:ro" \
+  beatle-check python -B -m unittest -v test_privacy test_limits test_trial

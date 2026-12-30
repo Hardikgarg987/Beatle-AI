@@ -29,3 +29,5 @@ Open [the health endpoint](http://127.0.0.1:8000/health) and check for `"status"
 4. Leave `BEATLE_PERSIST=false`. Restart FastAPI, run `npm run dev` from `frontend/` in another terminal and choose **Live**. The development proxy defaults to the loopback address above.
 
 Keep the backend bound to loopback. The local exception to token checks is intended for development on your own machine. Read the [hosted service safeguards](../backend/README.md) before changing access or storage settings.
+
+See the [invite-only trial guide](live-trial.md) for the separate hosted limits and setup.
