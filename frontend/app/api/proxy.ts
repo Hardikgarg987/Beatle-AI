@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { liveEnabled } from "../availability";
+import { liveEnabled, trialMode } from "../availability";
 
 const unavailable = (detail: string, status = 503) =>
   Response.json({ detail }, { status });
@@ -28,6 +28,13 @@ export async function proxy(req: NextRequest, route: "run" | "feedback" | "strea
   }
   if (url.origin === "https://hardikgarg987-beatle-api.hf.space" && process.env.BEATLE_SPACE_READ_TOKEN)
     headers.set("Authorization", "Bearer " + process.env.BEATLE_SPACE_READ_TOKEN);
+
+  if (trialMode && route === "run") {
+    const invite = req.headers.get("x-beatle-invite") || "";
+    if (!/^[A-Za-z0-9_-]{32,96}$/.test(invite))
+      return unavailable("Enter your single-use invite code.", 403);
+    headers.set("x-beatle-invite", invite);
+  }
 
   let path = "/api/" + route;
   let body: string | undefined;
@@ -63,9 +70,18 @@ export async function proxy(req: NextRequest, route: "run" | "feedback" | "strea
       method: req.method, headers, body, signal: req.signal, cache: "no-store", redirect: "error",
     });
     if (!res.ok) {
+      if (res.status === 429) {
+        const seconds = Number(res.headers.get("retry-after"));
+        const wait = Number.isInteger(seconds) && seconds > 0 && seconds <= 86400 ? seconds : 0;
+        const tip = wait ? "Try again in " + Math.ceil(wait / 60) + " min." : "Try again later.";
+        return Response.json({ detail: "Live capacity is full. " + tip }, {
+          status: 429, headers: wait ? { "Retry-After": String(wait) } : {},
+        });
+      }
       const messages: Record<number, string> = {
         422: "Check the prompt and conversation length.",
-        429: "Run limit reached. Please try again later.",
+        403: "This invite is invalid or has already been used.",
+        503: "Live debates are temporarily unavailable.",
         404: "The session has expired.",
       };
       return unavailable(messages[res.status] || "Service unavailable.", res.status);

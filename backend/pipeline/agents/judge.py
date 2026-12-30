@@ -52,7 +52,9 @@ async def run(state: PipelineState, chunk_callback = None) -> JudgeModel:
             lines.append(f"{role_label}: {turn.content[:500]}")
         history_block = f"\n\nCONVERSATION HISTORY (verify the answer correctly references prior context):\n" + "\n".join(lines) + "\n"
 
-    prompt = f"""{SYSTEM_PROMPT.replace("{pass_threshold}", str(PASS_THRESHOLD))}{history_block}
+    from db import trial
+    instructions = trial.instructions("judge", SYSTEM_PROMPT)
+    prompt = f"""{instructions.replace("{pass_threshold}", str(PASS_THRESHOLD))}{history_block}
 
 USER'S ORIGINAL QUESTION:
 {state.user_prompt}

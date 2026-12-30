@@ -9,6 +9,7 @@ from pipeline.models import PipelineState, RoundRecord, ConversationTurn
 from pipeline.agents import intent_extractor, proposer, critic, refiner, judge
 from config import MAX_ROUNDS, MIN_SCORE_DELTA, MAX_HISTORY_TURNS
 from db.supabase_client import supabase
+from db import trial
 
 
 class RateLimitError(Exception):
@@ -83,7 +84,7 @@ async def run_pipeline(user_prompt: str, stream_callback, agent_providers: dict[
         raise
 
     # ── Debate loop (max MAX_ROUNDS rounds) ──────────────────────────
-    for round_num in range(1, MAX_ROUNDS + 1):
+    for round_num in range(1, 2 if trial.active.get() else MAX_ROUNDS + 1):
         state.round = round_num
 
         try:

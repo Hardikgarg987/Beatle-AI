@@ -12,9 +12,10 @@ import { useState, useRef, useEffect } from "react";
 interface PromptInputProps {
   onSubmit: (prompt: string) => void;
   isLoading: boolean;
+  trial?: boolean;
 }
 
-export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
+export default function PromptInput({ onSubmit, isLoading, trial }: PromptInputProps) {
   const [prompt, setPrompt] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -52,7 +53,7 @@ export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
   const handleSubmit = () => {
     if (prompt.trim() && !isLoading) {
       onSubmit(prompt.trim());
-      setPrompt("");
+      if (!trial) setPrompt("");
     }
   };
 
@@ -77,7 +78,8 @@ export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
       <textarea
         ref={textareaRef}
         id="prompt-input"
-        maxLength={2000}
+        aria-label="Your question"
+        maxLength={trial ? 300 : 2000}
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
         onKeyDown={handleKeyDown}
@@ -96,6 +98,7 @@ export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
 
       <button
         id="submit-btn"
+        aria-label="Start debate"
         onClick={handleSubmit}
         disabled={!prompt.trim() || isLoading}
         className="flex-shrink-0 flex items-center justify-center w-8 h-8 rounded-full cursor-pointer mb-0.5 mr-0.5"

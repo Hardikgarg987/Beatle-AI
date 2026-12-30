@@ -46,7 +46,9 @@ async def run(state: PipelineState, chunk_callback = None) -> CritiqueModel:
             lines.append(f"{role_label}: {turn.content[:500]}")
         history_block = f"\n\nCONVERSATION HISTORY (check if the answer correctly builds on prior context):\n" + "\n".join(lines) + "\n"
 
-    prompt = f"""{SYSTEM_PROMPT}{history_block}
+    from db import trial
+    instructions = trial.instructions("critic", SYSTEM_PROMPT)
+    prompt = f"""{instructions}{history_block}
 
 THE USER'S ORIGINAL QUESTION (check if every part is answered):
 {state.user_prompt}

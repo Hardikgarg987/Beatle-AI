@@ -34,7 +34,9 @@ async def run(state: PipelineState, chunk_callback = None) -> str:
             lines.append(f"{role_label}: {turn.content[:500]}")
         history_block = f"\n\nCONVERSATION HISTORY (prior turns — build on this context):\n" + "\n".join(lines) + "\n"
 
-    prompt = f"""{SYSTEM_PROMPT}{history_block}
+    from db import trial
+    instructions = trial.instructions("proposer", SYSTEM_PROMPT)
+    prompt = f"""{instructions}{history_block}
 
 USER'S QUESTION:
 {state.user_prompt}

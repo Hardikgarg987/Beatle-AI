@@ -2,18 +2,20 @@
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import ThemeToggle from "./components/ThemeToggle";
-import { liveEnabled } from "./availability";
+import { liveEnabled, trialMode } from "./availability";
 import PromptInput from "./components/PromptInput";
 import { StageInfo, PipelineResult } from "./components/RefinedPanel";
 import PipelineVisualizer from "./components/PipelineVisualizer";
 import AgentLogViewer from "./components/AgentLogViewer";
 import ChatMessage, { ChatTurn } from "./components/ChatMessage";
 
-const providers = (process.env.NEXT_PUBLIC_BEATLE_PROVIDERS || "gemini,groq")
+const providers = trialMode ? ["groq"] : (process.env.NEXT_PUBLIC_BEATLE_PROVIDERS || "gemini,groq")
   .split(",").map(s => s.trim()).filter(p => ["gemini", "groq", "ollama"].includes(p));
 const prefer = (p: string) => providers.includes(p) ? p : providers[0] || "gemini";
 
 export default function Live({ onDemo }: { onDemo: () => void }) {
+  const [invite, setInvite] = useState("");
+  const [redeemed, setRedeemed] = useState(false);
   // ── Chat history state ──────────────────────────────────────────
   const [chatTurns, setChatTurns] = useState<ChatTurn[]>([]);
   const [conversationHistory, setConversationHistory] = useState<
@@ -73,6 +75,10 @@ export default function Live({ onDemo }: { onDemo: () => void }) {
   // ── Submit handler ──────────────────────────────────────────────
   const handleSubmit = useCallback(
     async (prompt: string) => {
+      if (trialMode && !/^[A-Za-z0-9_-]{32,96}$/.test(invite.trim())) {
+        setErrorMessage("Enter your single-use invite code to start.");
+        return;
+      }
       const turnId = crypto.randomUUID();
       activeTurnIdRef.current = turnId;
 
@@ -106,11 +112,12 @@ export default function Live({ onDemo }: { onDemo: () => void }) {
       try {
         const runRes = await fetch("/api/run", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json",
+            ...(trialMode ? { "X-Beatle-Invite": invite.trim() } : {}) },
           body: JSON.stringify({
             prompt,
             agent_providers: agentProviders,
-            conversation_history: conversationHistory.slice(-20).map(t => ({ ...t, content: t.content.slice(0, 400) })),
+            conversation_history: trialMode ? [] : conversationHistory.slice(-20).map(t => ({ ...t, content: t.content.slice(0, 400) })),
           }),
         });
 
@@ -124,13 +131,17 @@ export default function Live({ onDemo }: { onDemo: () => void }) {
         if (!runRes.ok) {
           const errData = await runRes.json().catch(() => ({}));
           setErrorMessage(typeof errData.detail === "string" ? errData.detail : "Could not start the debate.");
-          updateTurn((t) => ({ ...t, isLoading: false, isProcessing: false }));
+          setChatTurns(prev => prev.filter(turn => turn.id !== turnId));
           setIsLoading(false);
           setIsProcessing(false);
           return;
         }
 
         const runData = await runRes.json();
+        if (trialMode) {
+          setRedeemed(true);
+          setInvite("");
+        }
         updateTurn((t) => ({ ...t, isLoading: false, sessionId: runData.session_id }));
         setIsLoading(false);
 
@@ -293,7 +304,7 @@ export default function Live({ onDemo }: { onDemo: () => void }) {
         setIsProcessing(false);
       }
     },
-    [agentProviders, conversationHistory]
+    [agentProviders, conversationHistory, invite]
   );
 
   const hasTurns = chatTurns.length > 0;
@@ -333,12 +344,12 @@ export default function Live({ onDemo }: { onDemo: () => void }) {
                 color: "var(--text-muted)",
               }}
             >
-              v1.0
+              {trialMode ? "Trial" : "Live"}
             </span>
           </div>
 
           <div className="flex items-center gap-3">
-            <button
+            {!trialMode && <button
               onClick={handleNewChat}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
               style={{
@@ -359,9 +370,9 @@ export default function Live({ onDemo }: { onDemo: () => void }) {
                 <path d="M12 5v14M5 12h14" />
               </svg>
               New Chat
-            </button>
+            </button>}
 
-            {conversationHistory.length > 0 && (
+            {!trialMode && conversationHistory.length > 0 && (
               <span
                 className="text-[10px] font-medium px-2 py-0.5 rounded-full"
                 style={{
@@ -453,16 +464,18 @@ export default function Live({ onDemo }: { onDemo: () => void }) {
         {!hasTurns && (
           <div
             className="flex flex-col items-center justify-center h-full animate-fade-in"
-            style={{ minHeight: "60vh" }}
+            style={{ minHeight: "10rem" }}
           >
             <h2
-              className="text-2xl font-bold mb-2 tracking-tight"
+              className="text-2xl text-center font-bold mb-2 tracking-tight"
               style={{ color: "var(--text-primary)" }}
             >
-              What would you like to explore?
+              {trialMode ? "Try a live debate" : "What would you like to explore?"}
             </h2>
             <p className="max-w-md text-center text-sm" style={{ color: "var(--text-secondary)" }}>
-              Enabled AI providers may receive your prompt and recent messages. Leave out private details.
+              {trialMode
+                ? "One question, one revision. Groq processes your question. Leave out private details. Your invite is used when the debate starts, even if you stop it."
+                : "Enabled AI providers may receive your prompt and recent messages. Leave out private details."}
             </p>
           </div>
         )}
@@ -498,7 +511,11 @@ export default function Live({ onDemo }: { onDemo: () => void }) {
               <line x1="15" y1="9" x2="9" y2="15" />
               <line x1="9" y1="9" x2="15" y2="15" />
             </svg>
-            <span className="flex-1">{errorMessage}</span>
+            <span className="flex-1" role="alert">{errorMessage}{" "}
+              <button type="button" onClick={onDemo} className="underline font-semibold cursor-pointer">
+                Explore demo examples
+              </button>
+            </span>
             <button
               onClick={() => setErrorMessage("")}
               className="text-[10px] opacity-50 hover:opacity-100 transition-opacity cursor-pointer px-1.5 py-0.5 rounded"
@@ -522,8 +539,22 @@ export default function Live({ onDemo }: { onDemo: () => void }) {
             Stop debate
           </button>
         )}
-        {liveEnabled ? (
+        {trialMode && !redeemed && (
+          <label className="block text-xs mb-3">
+            Single-use invite code
+            <input className="block w-full border rounded-xl px-3 py-2 my-2 text-base"
+              type="password" autoComplete="off" spellCheck={false} maxLength={96}
+              disabled={isProcessing} value={invite} onChange={e => setInvite(e.target.value)} />
+            Ask one question in up to 300 characters.
+          </label>
+        )}
+        {redeemed ? (
+          <p className="text-sm text-center" role="status">
+            {isProcessing ? "Debate in progress. This may take up to three minutes." : "Your invite has been used."}
+          </p>
+        ) : liveEnabled ? (
           <PromptInput
+            trial={trialMode}
             onSubmit={handleSubmit}
             isLoading={isLoading || isProcessing}
           />
