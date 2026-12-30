@@ -23,6 +23,7 @@ pipeline/utils/__init__.py
 pipeline/utils/api_clients.py
 pipeline/utils/json_parser.py
 pipeline/utils/streaming.py
+requirements.in
 requirements.txt
 test_api.py
 test_json.py

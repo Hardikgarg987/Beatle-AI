@@ -9,7 +9,12 @@ def check_demo(page):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("request", lambda req: calls.append(req.url)
             if "/api/" in req.url or req.method == "POST" else None)
-    page.goto(os.getenv("BEATLE_TEST_URL", "http://localhost:3000"), wait_until="networkidle")
+    response = page.goto(os.getenv("BEATLE_TEST_URL", "http://localhost:3000"), wait_until="networkidle")
+
+    assert response and response.ok
+    assert response.headers.get("x-content-type-options") == "nosniff"
+    assert "frame-ancestors 'none'" in response.headers.get("content-security-policy", "")
+    assert "x-powered-by" not in response.headers
 
     def click(name):
         page.get_by_role("button", name=name, exact=True).click(timeout=5000)
@@ -18,6 +23,10 @@ def check_demo(page):
     for width in (320, 375, 390, 720, 721, 1024, 1440):
         page.set_viewport_size({"width": width, "height": 850})
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), width
+    expect(page.get_by_role("button", name="Demo", exact=True)).to_have_attribute("aria-pressed", "true")
+    click("How it works")
+    expect(page.locator("dialog")).to_be_visible()
+    page.keyboard.press("Escape")
     click("Next example")
     expect(page.locator("h1")).to_contain_text("Python")
     click("Programming")
@@ -39,6 +48,14 @@ def check_demo(page):
     click("Explore examples")
     expect(page.locator(".option")).to_have_count(3)
     page.keyboard.press("Escape")
+    page.set_viewport_size({"width": 375, "height": 812})
+    click("Critic")
+    expect(page.locator("#agent-note")).to_contain_text("Find a gap")
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.locator(".utility button").last.click()
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    page.reload(wait_until="networkidle")
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
     assert not errors, errors
     assert not calls, calls
 
@@ -48,6 +65,15 @@ if __name__ == "__main__":
         browser = playwright.chromium.launch()
         try:
             check_demo(browser.new_page())
+            if os.getenv("CHECK_LOCAL_GATE") == "1":
+                # Local production build only. Never send test POSTs to the deployed app.
+                for path, method in (("run", "POST"), ("feedback", "POST"),
+                                     ("stream", "GET"), ("stream", "DELETE")):
+                    result = browser.contexts[0].request.fetch(
+                        "http://127.0.0.1:3000/api/" + path,
+                        method=method, max_redirects=0)
+                    assert result.status == 503, (path, method, result.status)
+                    assert "paused" in result.json()["detail"]
             print("Demo checks passed")
         finally:
             browser.close()

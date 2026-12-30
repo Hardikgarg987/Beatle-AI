@@ -157,7 +157,7 @@ export default function RefinedPanel({
         ) : result ? (
           <div className="animate-fade-in">
             <div className="markdown-body">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              <ReactMarkdown skipHtml disallowedElements={["img"]} remarkPlugins={[remarkGfm]}>
                 {result.current_answer}
               </ReactMarkdown>
             </div>
