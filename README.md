@@ -24,8 +24,8 @@ The [three built-in examples](frontend/app/examples.ts) cover science, programmi
 Use Node.js 22 and npm. The frontend runs independently of the Python service.
 
 ```sh
-git clone https://github.com/Hardikgarg987/Beatle.git
-cd Beatle/frontend
+git clone https://github.com/Hardikgarg987/Beatle-AI.git
+cd Beatle-AI/frontend
 npm ci
 npm run dev
 ```
@@ -62,4 +62,4 @@ The [default configuration](backend/config.py) allows up to two critique rounds.
 | Review quotas, storage and operator access | [Backend safeguards](backend/README.md) |
 | Check dependencies, containers and deployments | [Release checks](docs/release-checks.md) |
 
-Vercel hosts the demo. The private Hugging Face Space receives backend updates through a manual workflow on `main`. The [deployment monitor](.github/workflows/monitor.yml) checks the public page and private Space daily without submitting prompts.
+Vercel hosts the demo. This repository contains the source and runs [release checks](https://github.com/Hardikgarg987/Beatle-AI/actions/workflows/release.yml). The [demo monitor](.github/workflows/monitor.yml) checks the public site daily. Production deployments and private backend checks run separately.

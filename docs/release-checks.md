@@ -2,11 +2,11 @@
 
 ## What runs automatically
 
-- Pull requests targeting main and pushes to main run the [release checks](https://github.com/Hardikgarg987/Beatle/actions/workflows/release.yml). The same checks run on Mondays at 04:37 UTC to catch newly published dependency advisories.
+- Pull requests targeting main and pushes to main run the [release checks](https://github.com/Hardikgarg987/Beatle-AI/actions/workflows/release.yml). The same checks run on Mondays at 04:37 UTC to catch newly published dependency advisories.
 - The frontend job audits the complete npm lockfile, installs without lifecycle scripts, enforces clean lint and builds the production app. Chromium checks the comparison, replay controls, keyboard dismissal, mobile layout, theme persistence and absence of demo API requests. The local production build must reject all four live operations.
 - The backend job audits the Python lock, checks the approved file list, builds the container and runs the offline tests with no network or writable application files. The checks use no model keys.
-- The [deployment monitor](https://github.com/Hardikgarg987/Beatle/actions/workflows/monitor.yml) runs daily at 05:17 UTC and after frontend changes on main. It checks Vercel's deployment status on pushes, then fetches the demo and its CSS and JavaScript. A separate job checks anonymous access denial and authenticated Space metadata. A sleeping private Space is healthy. The monitor never wakes the model backend or submits prompts.
-- Failures appear in GitHub Actions. Delivery of notifications follows each user's GitHub settings. These checks do not change branch rules or Vercel's automatic deployment settings.
+- The [deployment monitor](https://github.com/Hardikgarg987/Beatle-AI/actions/workflows/monitor.yml) checks the public demo, headers, CSS and JavaScript daily at 05:17 UTC. It never submits prompts. Publishing source here does not deploy the app.
+- Production runs separately. The [private deployment example](private-deployment.yml.example) shows how the operator tests and updates the Space. The public workflows need no provider or hosting credentials.
 
 ## Maintenance
 
@@ -14,7 +14,7 @@ Run the release workflow manually after changing dependencies. Use npm ci in fro
 
     uv pip compile requirements.in --universal --python-version 3.11 --generate-hashes --output-file requirements.txt --upgrade
 
-Review the resolved changes. Add any intentional new backend files to .github/space-files.txt in Git tree order. The private deployment workflow reruns the container checks and must be dispatched from main. Leave the optional live test unchecked for routine updates.
+Review the resolved changes. Add any intentional new backend files to .github/space-files.txt in Git tree order. In the private deployment repository, the manual workflow reruns the container checks on main. Leave the optional live test unchecked for routine updates.
 
 ## Responding to failures
 

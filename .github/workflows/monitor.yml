@@ -3,15 +3,8 @@ on:
   schedule:
     - cron: '17 5 * * *'
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/monitor.yml'
-      - '.github/monitor.py'
 permissions:
   contents: read
-  statuses: read
 jobs:
   public-demo:
     if: github.ref == 'refs/heads/main'
@@ -21,39 +14,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Wait for Vercel on this revision
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for i in {1..30}; do
-            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" --jq '[.statuses[] | select(.context | startswith("Vercel"))][0].state // "pending"')
-            case "$state" in
-              success) exit 0 ;;
-              error|failure) echo "Vercel deployment failed"; exit 1 ;;
-            esac
-            sleep 10
-          done
-          echo "Vercel did not report success in time"
-          exit 1
       - name: Verify public demo, response headers and deployed assets
         run: python3 .github/monitor.py
-  private-space:
-    if: github.ref == 'refs/heads/main' && github.repository == 'Hardikgarg987/Beatle'
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - name: Verify visibility and runtime without waking the Space
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: |
-          set -euo pipefail
-          api=https://huggingface.co/api/spaces/hardikgarg987/Beatle-api
-          code=$(curl -sS --max-time 15 --retry 2 -o /dev/null -w '%{http_code}' "$api")
-          case "$code" in
-            401|403|404) ;;
-            *) echo "Unexpected anonymous response $code"; exit 1 ;;
-          esac
-          curl -fsS --max-time 15 --retry 2 -H "Authorization: Bearer $HF_TOKEN" "$api" |
-            jq -e '.private == true and (.runtime.stage == "RUNNING" or .runtime.stage == "SLEEPING" or .runtime.stage == "BUILDING" or .runtime.stage == "RUNNING_BUILDING")' >/dev/null
-          echo "Private Space verified. No inference was requested."
