@@ -38,6 +38,21 @@ jobs:
           git config user.email '157042677+Hardikgarg987@users.noreply.github.com'
           commit=$(git commit-tree HEAD:backend -p FETCH_HEAD -m "Deploy Beatle backend from $GITHUB_SHA")
           git push "$target" "$commit:refs/heads/main"
+          for attempt in {1..30}; do
+            sleep 10
+            info=$(curl -fsS --max-time 15 --retry 2 -H "Authorization: Bearer $HF_TOKEN" "$api")
+            jq -e '.private == true' <<<"$info" >/dev/null
+            if jq -e --arg sha "$commit" '.sha == $sha' <<<"$info" >/dev/null; then
+              stage=$(jq -r '.runtime.stage' <<<"$info")
+              echo "Private revision $commit is $stage"
+              case "$stage" in
+                RUNNING|SLEEPING) exit 0 ;;
+                BUILD_ERROR|RUNTIME_ERROR|CONFIG_ERROR) exit 1 ;;
+              esac
+            fi
+          done
+          echo "Could not confirm the private deployment in time"
+          exit 1
       - name: Check private runtime with one synthetic prompt
         if: inputs.private_check
         timeout-minutes: 12
